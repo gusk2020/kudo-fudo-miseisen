@@ -10,6 +10,7 @@ import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
 import { FOREIGN, hubsAt, portSite } from "../sim/hubs";
 import { INTL44, intlDef } from "../sim/intl44";
+const INTL_MAX_DASHES = 60, INTL_HUB_MAX_ZOOM = 2;   // Stage 44 (13): the cost of the international lines stays small on a phone
 import { pickCityCircles } from "./cityCircles";
 import { tierOf } from "../sim/tier23";
 import { LINE, nameWidth, PROMOTED_NAME_ZOOM, placeNames, type Box, type NameCircle } from "./cityNames";
@@ -164,13 +165,14 @@ export class RoadLayer {
    *  floating bridge; intl44.ts) are drawn like roads / railways, those under construction thin and dashed; international flights and sea lanes (hubs.ts, which had
    *  never been drawn) are faint dashed lines, the busiest few per destination. Switches: the 国際線 layer (all), and "intl:road" / "intl:rail" / "intl:air" / "intl:sea".
    *  Display only: switching any of them off changes nothing in the game. */
+  /** at most this many dashes per international line; flights and sea lanes only below this zoom (at city zoom they would cross the screen with their names off it) */
   private drawIntl(a: RoadArgs, sim: SimState, w: World, zoom: number, px: (n: number) => number, lite: boolean) {
     this.intlDrawn = { links: 0, air: 0, sea: 0, labels: [] }; for (const t of this.intlTexts) t.visible = false;
     if (a.layers.intl === false) return; const hide = new Set(a.hide ?? []), g = this.g.lanes;
     const c0 = w.cellPos(0), c1 = w.cellPos(w.N - 1), x0 = Math.min(c0[0], c1[0]), x1 = Math.max(c0[0], c1[0]), y0 = Math.min(c0[1], c1[1]), y1 = Math.max(c0[1], c1[1]);
     const toEdge = (p: Vec, d: Vec): Vec => { let t = Infinity; if (d[0] > 1e-9) t = Math.min(t, (x1 - p[0]) / d[0]); if (d[0] < -1e-9) t = Math.min(t, (x0 - p[0]) / d[0]); if (d[1] > 1e-9) t = Math.min(t, (y1 - p[1]) / d[1]); if (d[1] < -1e-9) t = Math.min(t, (y0 - p[1]) / d[1]); t = isFinite(t) ? Math.max(0, t) : 0; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
     const labelAt = new Map<string, Vec>();
-    const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.floor(L / (dash * 2))); for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
+    const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.min(INTL_MAX_DASHES, Math.floor(L / (dash * 2))));   /* (a line across the map at city zoom would be a thousand dashes: at most INTL_MAX_DASHES, longer dashes instead) */ for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
     // fixed links
     for (const L of sim.intl44?.links ?? []) {
       const d = intlDef(L.id); if (!d) continue; const from = portSite(w, L.anchor); if (!from) continue; const to = toEdge(from, d.dir), open = L.state === "open";
@@ -182,6 +184,7 @@ export class RoadLayer {
     }
     // international flights and sea lanes (the busiest few per destination)
     const at = hubsAt(sim, Number.POSITIVE_INFINITY), per = lite ? 1 : zoom < 0.5 ? 2 : 4;
+    if (zoom < INTL_HUB_MAX_ZOOM)
     for (const mode of ["air", "sea"] as const) {
       if (hide.has("intl:" + mode)) continue; const byDest = new Map<string, typeof at.routes>();
       for (const r of at.routes) if (r.intl && r.mode === mode && r.state === "open") (byDest.get(r.b) ?? byDest.set(r.b, []).get(r.b)!).push(r);
