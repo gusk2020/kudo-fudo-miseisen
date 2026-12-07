@@ -57,6 +57,9 @@ jobs:
       - name: GUARD - the Stage 43 features in a new 1800 game of the /stage44/ build
         working-directory: stage44
         run: node tools/stage43-trial-check.mjs ../composite --trial stage44/
+      - name: GUARD - the Stage 44 items (PR #101) in a new 1800 game of the /stage44/ build
+        working-directory: stage44
+        run: node tools/stage44-trial-check.mjs ../composite
       - uses: actions/upload-pages-artifact@v3
         with: { path: composite }
   deploy:
