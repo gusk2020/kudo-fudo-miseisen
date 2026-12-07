@@ -6,7 +6,8 @@ import { techAt } from "../../src/sim/tech";
 import { homeCity, performRoad0, previewNational, subCity } from "../../src/sim/ceremony";
 import { specialRoutes } from "../../src/sim/special41";
 import { previewExtension, performExtension } from "../../src/sim/specialDraw41";
-import { stage3Sim } from "./simhelp";
+import { stage3Sim, realWorld, stage3SimOn } from "./simhelp";
+import { INTL44, anchorOf } from "../../src/sim/intl44";
 import type { Vec } from "../../src/core/types";
 
 const line = (a: Vec, b: Vec, n = 20): Vec[] => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n] as Vec);
@@ -53,4 +54,8 @@ describe("Stage 44: ports on the shore, special-route crossings, the deep-sea ru
     expect(links.length).toBeGreaterThanOrEqual(1); for (const e of links) expect(e.lengthKm).toBeLessThanOrEqual(Math.max(specialLinkCap(sim).bridgeKm, specialLinkCap(sim).tunnelKm) + 6);
     const naha = city(g, "那覇市").pos, kago = city(g, "鹿児島市").pos; const far = previewExtension(sim, w, sym, [kobe, kago, naha], { snapKm: 45 }); expect(far.ok).toBe(false); expect(far.reasons.join()).toMatch(/広すぎ|1\\.5倍|海/);
   }, 900000);
+  it("(12) every international corridor finds where it leaves Japan in a real game (the first of its towns the game has), on that game's own world", () => {
+    const base = realWorld(true, { capital: "JP-13", sub: "JP-27" }, 3), g = stage3SimOn(base as never, 0, 7, { start1800: true, subCapital: "JP-27" } as never);
+    const got = INTL44.map((d) => [d.id, anchorOf(g.w, d) ? g.w.cityById.get(anchorOf(g.w, d)!)!.name : null]); console.log("S44 anchors:", JSON.stringify(got)); expect(got.every(([, n]) => !!n)).toBe(true);
+  }, 600000);
 });
