@@ -4,7 +4,7 @@ import type { SimState } from "../../src/sim/types";
 import type { World } from "../../src/sim/world";
 
 /** Stage 44 (12): the international links come from the policy history, the technology year, the anchor town and the will to build -- not from a fixed date. */
-const world = { cities: INTL44.map((d, i) => ({ id: "c" + i, name: d.anchor })) } as unknown as World;
+const world = { cities: INTL44.map((d, i) => ({ id: "c" + i, name: d.anchor, pos: [i * 10000, 0] })), cityById: new Map(INTL44.map((d, i) => ["c" + i, { id: "c" + i, name: d.anchor, pos: [i * 10000, 0] }])) } as unknown as World;
 const game = (eras: { stance: string; start: number }[], s44 = true) => ({ s44: s44 || undefined, stage3: true, startYear: 1800, month: 0, kaigen: { eras: eras.map((e) => ({ ...e, name: "x" })) }, cities: Object.fromEntries(INTL44.map((d, i) => ["c" + i, { pop: 1e6 }])), dials: { austerity: 1 }, events: [], next: { event: 0 } }) as unknown as SimState;
 const run = (sim: SimState, to: number) => { const opened: Record<string, number> = {}; for (let y = 1801; y <= to; y++) { reviewIntl44(sim, world, y); for (const l of sim.intl44?.links ?? []) if (l.opened && !opened[l.id]) opened[l.id] = l.opened; } return opened; };
 /** an era every 30 years, the stance from the pattern */
