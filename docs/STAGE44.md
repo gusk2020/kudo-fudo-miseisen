@@ -34,7 +34,13 @@ Merit per year: 道路重視 1, 均衡 0.35, 鉄道重視 0.25, 空路/海路 0.
 These are the first design's tuning (the user's 3500 / ~5000), not facts; real-game runs below.
 
 ## Real-game runs (seed 7, 1800 start; `tests/unit/s43.probe.test.ts` with KFM_FORCE_STANCE / KFM_PATTERN)
-(filled from `docs/data/s44-*.json` when the runs finish)
+| world (seed 7, real game) | 対馬 | 間宮 | 台湾 | 大陸東岸 | 北米 | merit at 5300 |
+| --- | --- | --- | --- | --- | --- | --- |
+| road priority all along (`s44-5300-road-all-along.json`) | 3505 (from 3300) | 3555 (3400) | 3906 (3600) | 4457 (4000) | 4914 (4300) | 3499 |
+| the five stances in turn, era by era (`s44-5300-cycle-5-stances.json`) | 5002 (4541) | 5216 (4791) | — | — | — | 1132 |
+
+Two faults were found by these runs and fixed before the numbers above: (1) the starting rule asked for the anchor town alone to be big, and 唐津・恵須取・紗那 are small towns -- it is now the people within the corridor's reach; (2) a game carries only some small towns (they depend on its seats): 唐津・恵須取・紗那 were not in the world at all, so 対馬・間宮・千島 could never start -- each corridor now leaves from the first of its towns the game has (real world: 福岡市, 豊原, 那覇市, 長崎市, 根室市; unit test `stage44.test.ts`).
+**Deep-sea rule (10)**: in the road-all-along run no undersea tunnel longer than 120 km was built (0): the rule is in force (unit test: a 150 km tunnel is planned under road priority in 3000, refused under air priority) but this map and seed offered no wider strait with the demand for it. Fixed links: 145 (road) / 140 (cycle) at 5300.
 
 ## Checks
 - Unit: new `stage44.test.ts` (ports, cap, deep sea, branch, a strait crossed by an extension, a sea too wide refused), `intl44.test.ts`.
