@@ -183,8 +183,8 @@ export class RoadLayer {
       this.intlDrawn.links++; if (!labelAt.has(d.destName)) labelAt.set(d.destName, to);
     }
     // international flights and sea lanes (the busiest few per destination)
-    const at = hubsAt(sim, Number.POSITIVE_INFINITY), per = lite ? 1 : zoom < 0.5 ? 2 : 4;
-    if (zoom < INTL_HUB_MAX_ZOOM)
+    const at = zoom < INTL_HUB_MAX_ZOOM ? hubsAt(sim, Number.POSITIVE_INFINITY) : null, per = lite ? 1 : zoom < 0.5 ? 2 : 4;   // (zoomed in, nothing below is drawn: skip the route filtering too)
+    if (at)
     for (const mode of ["air", "sea"] as const) {
       if (hide.has("intl:" + mode)) continue; const byDest = new Map<string, typeof at.routes>();
       for (const r of at.routes) if (r.intl && r.mode === mode && r.state === "open") (byDest.get(r.b) ?? byDest.set(r.b, []).get(r.b)!).push(r);
