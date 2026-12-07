@@ -39,11 +39,15 @@ export const kindOf = (e: Pick<SimEdge, "standard" | "maglev" | "mode">): EdgeKi
 export const KIND_LABEL9: Record<EdgeKind, string> = { road: "道路", hwy: "高速道路", rail: "鉄道", hsr: "新幹線", maglev: "リニア" };
 export const CASING: Record<Grade | "none", number> = { national: 0x8e1b1b, ken: 0x1b6b3a, fu: 0x5a2a8a, jnr: 0x0b2a55, priv: 0x2a2a6a, none: 0x3a3a3a };   // (the classic map-making legend only)
 
-function pattern(g: Graphics, pts: Vec[], dash: number[]) {
+/** A dashed polyline. `clip` (world x0, y0, x1, y1), when given, leaves out the dashes outside it: the dash phase still runs along the whole line,
+ *  so what is drawn inside is exactly what the unclipped line draws there. (Stage 44: close in, a sea route a few hundred km long is thousands of dashes,
+ *  and every redraw re-uploaded them all -- an 18.8 MB vertex buffer that took 9 s to upload on CI's software GL, which is what held a tap there.) */
+export function pattern(g: Graphics, pts: Vec[], dash: number[], clip?: readonly [number, number, number, number] | null) {
   let i = 0, left = dash[0], draw = true;
   for (let s = 0; s + 1 < pts.length; s++) {
     let [x, y] = pts[s]; const [bx, by] = pts[s + 1]; let seg = Math.hypot(bx - x, by - y); const ux = (bx - x) / (seg || 1), uy = (by - y) / (seg || 1);
-    while (seg > 1e-6) { const step = Math.min(left, seg); if (draw) { g.moveTo(x, -y); g.lineTo(x + ux * step, -(y + uy * step)); } x += ux * step; y += uy * step; seg -= step; left -= step; if (left <= 1e-9) { i = (i + 1) % dash.length; draw = i % 2 === 0; left = dash[i]; } }
+    const out = !!clip && (Math.max(x, bx) < clip[0] || Math.min(x, bx) > clip[2] || Math.max(y, by) < clip[1] || Math.min(y, by) > clip[3]);   // the whole piece is outside: only the phase moves
+    while (seg > 1e-6) { const step = Math.min(left, seg); if (draw && !out) { const ex = x + ux * step, ey = y + uy * step; if (!clip || !(Math.max(x, ex) < clip[0] || Math.min(x, ex) > clip[2] || Math.max(y, ey) < clip[1] || Math.min(y, ey) > clip[3])) { g.moveTo(x, -y); g.lineTo(ex, -ey); } } x += ux * step; y += uy * step; seg -= step; left -= step; if (left <= 1e-9) { i = (i + 1) % dash.length; draw = i % 2 === 0; left = dash[i]; } }
   }
 }
 const KEYS = ["city12", "halo", "facb", "ghost", "ferry", "plan", "cas", "old", "fillDash", "fill", "mid", "rcas", "rfill", "rtie", "rdash", "lanes", "fac", "nodes", "cityTop", "sel", "hl", "ov"];
@@ -238,13 +242,16 @@ export class RoadLayer {
   /** Stage 43 (A5): how many domestic flights the last drawing showed, by tier, against how many are open in the game (tests, diagnosis) */
   airDrawn = { trunk: 0, local: 0, open: 0 };
   set(a: RoadArgs, zoom: number) { this.last = a; const sg = RoadLayer.signature(a, zoom); if (sg === this.sig) return false; this.sig = sg; this.draw(a, zoom); return true; }
+  /** Stage 44: the world rectangle worth drawing dashes in (the screen with one screen of margin on every side; set by the renderer). A redraw follows every
+   *  view change (renderer.setView), so a pan of more than a screen shows the dashes there a moment later; nothing else is clipped. */
+  viewBox: (() => readonly [number, number, number, number]) | null = null;
   redraw(zoom: number) { if (this.last) { this.sig = ""; this.set(this.last, zoom); } }
   private draw(a: RoadArgs, zoom: number) {
     for (const k of Object.keys(this.g)) this.g[k].clear(); for (const t of this.names) t.visible = false; this.drawnCircles = [];
     let count = 0;
     const px = (n: number) => n / zoom, { sim, w } = a;
     if (sim && w) {
-      const lite = !!a.lite, pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash));
+      const lite = !!a.lite, clip = this.viewBox?.() ?? null, pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash, clip));
       const showRoads = a.layers.roads, showRail = a.layers.rail ?? true, showAband = a.layers.abandoned ?? true;
       const best = new Map<string, Grade>(), hide = new Set(a.hide ?? []);
       for (const r of Object.values(sim.routes)) {

@@ -109,6 +109,7 @@ export class Renderer {
     r.app.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); r.onContextLost?.(); });
     r.app.canvas.addEventListener("webglcontextrestored", () => { r.roads.redraw(r.view.zoom); r.onContextRestored?.(); });
     r.root.addChild(r.base, r.overlay, r.roads.container, r.night.container, r.labels); r.app.stage.addChild(r.root);
+    r.roads.viewBox = () => { const { w, h } = r.size, z = r.view.zoom, hw = (1.5 * w) / z, hh = (1.5 * h) / z; return [r.view.cx - hw, r.view.cy - hh, r.view.cx + hw, r.view.cy + hh] as const; };   // Stage 44: dashes only around the screen (roads.ts pattern)
     r.app.renderer.on("resize", () => r.applyView());
     return r;
   }
