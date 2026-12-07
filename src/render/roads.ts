@@ -10,7 +10,7 @@ import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
 import { FOREIGN, hubsAt, portSite } from "../sim/hubs";
 import { INTL44, intlDef } from "../sim/intl44";
-const INTL_MAX_DASHES = 60, INTL_HUB_MAX_ZOOM = 2;   // Stage 44 (13): the cost of the international lines stays small on a phone
+const INTL_MAX_DASHES = 60, INTL_HUB_MAX_ZOOM = 0.8;   // (0.8: the international flights and sea lanes only on a wide view -- at 1.2 a phone shows ~350 km, and those lines only cross the screen)   // Stage 44 (13): the cost of the international lines stays small on a phone
 import { pickCityCircles } from "./cityCircles";
 import { tierOf } from "../sim/tier23";
 import { LINE, nameWidth, PROMOTED_NAME_ZOOM, placeNames, type Box, type NameCircle } from "./cityNames";
@@ -176,7 +176,7 @@ export class RoadLayer {
     const c0 = w.cellPos(0), c1 = w.cellPos(w.N - 1), x0 = Math.min(c0[0], c1[0]), x1 = Math.max(c0[0], c1[0]), y0 = Math.min(c0[1], c1[1]), y1 = Math.max(c0[1], c1[1]);
     const toEdge = (p: Vec, d: Vec): Vec => { let t = Infinity; if (d[0] > 1e-9) t = Math.min(t, (x1 - p[0]) / d[0]); if (d[0] < -1e-9) t = Math.min(t, (x0 - p[0]) / d[0]); if (d[1] > 1e-9) t = Math.min(t, (y1 - p[1]) / d[1]); if (d[1] < -1e-9) t = Math.min(t, (y0 - p[1]) / d[1]); t = isFinite(t) ? Math.max(0, t) : 0; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
     const labelAt = new Map<string, Vec>();
-    const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.min(INTL_MAX_DASHES, Math.floor(L / (dash * 2))));   /* (a line across the map at city zoom would be a thousand dashes: at most INTL_MAX_DASHES, longer dashes instead) */ for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
+    const clip = this.lastClip; const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.min(INTL_MAX_DASHES, Math.floor(L / (dash * 2))));   /* (a line across the map at city zoom would be a thousand dashes: at most INTL_MAX_DASHES, longer dashes instead) */ for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); if (clip) { const ax = p[0] + (q[0] - p[0]) * t0, ay = p[1] + (q[1] - p[1]) * t0, bx = p[0] + (q[0] - p[0]) * t1, by = p[1] + (q[1] - p[1]) * t1; if (Math.max(ax, bx) < clip[0] || Math.min(ax, bx) > clip[2] || Math.max(ay, by) < clip[1] || Math.min(ay, by) > clip[3]) continue; } g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
     // fixed links
     for (const L of sim.intl44?.links ?? []) {
       const d = intlDef(L.id); if (!d) continue; const from = portSite(w, L.anchor); if (!from) continue; const to = toEdge(from, d.dir), open = L.state === "open";
