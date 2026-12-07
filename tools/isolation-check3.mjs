@@ -33,6 +33,7 @@ const stable = (d) => ({ idb: d.idb, ls: Object.fromEntries(Object.entries(d.ls)
 
 // the three sites, oldest first: path, namespace (database name kfm-stage1[-ns], localStorage prefix kfm[-ns].)
 const SITES = [{ name: "Stage 41 (root)", path: BASE, ns: "" }, { name: "Stage 42 (/stage42/)", path: BASE + "stage42/", ns: "stage42trial" }, { name: "Stage 43 (/stage43/)", path: BASE + "stage43/", ns: "stage43trial" }];
+if (fs.existsSync(path.join(DIR, "stage44", "index.html")) || process.argv.includes("--with44")) SITES.push({ name: "Stage 44 (/stage44/)", path: BASE + "stage44/", ns: "stage44trial" });   // Stage 44: a fourth site when the assembled site has it
 const dbOf = (s) => (s.ns ? "kfm-stage1-" + s.ns : "kfm-stage1"), lsOf = (s) => (s.ns ? "kfm-" + s.ns + "." : "kfm.");
 /** only what belongs to site s: its database and its localStorage keys (run markers excluded) */
 const own = (d, s) => ({ idb: d.idb[dbOf(s)] ?? null, ls: Object.fromEntries(Object.entries(d.ls).filter(([k]) => k.startsWith(lsOf(s)) && !SESSION_KEYS(k))) });
