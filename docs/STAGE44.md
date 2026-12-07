@@ -48,6 +48,12 @@ Two faults were found by these runs and fixed before the numbers above: (1) the 
 - Four-site isolation (41/42/43/44 on one origin): 33/33 locally; the live 39 files reproduced byte for byte (`tools/stage44-assemble.sh`).
 - Not checked on a Pixel 7a. Not published.
 
+## CI: the phone-size tap tests (names67 / mobile67) and the international lines
+After the international lines were added, `names67` (tap the city card's ×) and `mobile67` failed on 3 of 4 CI runs of this branch, never on Stage 43 (4 of 4 green; re-run once more as a control on 2026-12-07: green again, so the CI environment had not changed).
+- Ruled out by measurement: machine speed (a passing run was slower than a failing one), something covering the × (the × is what a finger hits), a sheet / toolbar rebuilt every frame (0 rebuilds in 3 s idle), slow saving (49 ms for a 2.4 MB game); none reproduced locally, even with 6x CPU throttling in CI's own browser.
+- What changed it: each international line was drawn as one dash per few pixels -- at city zoom a line across the map is ~1000 dashes, 56 lines ~ tens of thousands of strokes redrawn every frame. CI renders without a GPU; a frame that heavy delays the browser's handling of input until the test's 20 s of retries run out. Capped at 60 dashes per line, and international flights / sea lanes drawn only below zoom 2 (at city zoom they would only cross the screen with their names off it): the next CI run (`37d2ee8`) was green on both runs (the × closed at the 1st and 2nd tap). The local frame-rate measurement had been too noisy to show it -- recorded so the next person does not trust it either.
+- The two tests now log every tap try and the slot after saving (assertions unchanged), so a future failure says why.
+
 ## Left open, and why
 - **#16 as one shared component**: the start and relocation flows now share the look and the button pattern, but they are still two code paths (`buildToolbarInner` setup stages / `e2200.ts` + `buildSpecialPanel`). A real merge touches the save-restore paths of both and is its own Draft.
 - **#12 effects**: an opened international link is recorded, drawn and listed; it does not yet change trade or growth (no economic model of foreign traffic by land).
