@@ -245,13 +245,15 @@ export class RoadLayer {
   /** Stage 44: the world rectangle worth drawing dashes in (the screen with one screen of margin on every side; set by the renderer). A redraw follows every
    *  view change (renderer.setView), so a pan of more than a screen shows the dashes there a moment later; nothing else is clipped. */
   viewBox: (() => readonly [number, number, number, number]) | null = null;
+  /** the clip the last drawing used (the renderer redraws when a quiet view change leaves it) */
+  lastClip: readonly [number, number, number, number] | null = null;
   redraw(zoom: number) { if (this.last) { this.sig = ""; this.set(this.last, zoom); } }
   private draw(a: RoadArgs, zoom: number) {
     for (const k of Object.keys(this.g)) this.g[k].clear(); for (const t of this.names) t.visible = false; this.drawnCircles = [];
     let count = 0;
     const px = (n: number) => n / zoom, { sim, w } = a;
     if (sim && w) {
-      const lite = !!a.lite, clip = this.viewBox?.() ?? null, pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash, clip));
+      const lite = !!a.lite, clip = (this.lastClip = this.viewBox?.() ?? null), pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash, clip));
       const showRoads = a.layers.roads, showRail = a.layers.rail ?? true, showAband = a.layers.abandoned ?? true;
       const best = new Map<string, Grade>(), hide = new Set(a.hide ?? []);
       for (const r of Object.values(sim.routes)) {

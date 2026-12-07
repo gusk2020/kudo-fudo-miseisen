@@ -94,7 +94,7 @@ export class Renderer {
   setNightSize(size: number) { this.night.setSize(size, this.view.zoom); }
   private lakeG: ReturnType<typeof buildLakeGraphics> | null = null; private biwaIsl: Graphics | null = null; private biwaIslBg = ""; private landSprite: Sprite | null = null; private terrainSprite: Sprite | null = null; private terrainRef: TerrainResult | null = null;
   private lastArgs: [ProjectState, TerrainResult | null, Issue[], Pending | null] | null = null;
-  private rebuildTimer: any = 0;
+  private rebuildTimer: any = 0; private clipTimer: any = 0;
   /** Background map: shaded terrain, or a plain road-map style (flat land, no relief) that keeps the network readable. */
   bg: "terrain" | "roadmap" = "terrain";
   setBg(bg: "terrain" | "roadmap") { if (bg === this.bg) return; this.bg = bg; this.app.renderer.background.color = bg === "roadmap" ? 0xcfe3ee : 0x123c69; this.rebuild(); }
@@ -119,6 +119,8 @@ export class Renderer {
   setView(v: Partial<View>, quiet = false) {
     Object.assign(this.view, v); this.view.zoom = Math.max(0.05, Math.min(12, this.view.zoom));
     this.applyView(); this.kick();
+    const c = this.roads.lastClip;   // Stage 44: dashes are drawn only around the screen (roads.ts) -- a quiet move that leaves that area redraws the roads too
+    if (quiet && c) { const { w, h } = this.size, z = this.view.zoom, hw = w / 2 / z, hh = h / 2 / z; if (this.view.cx - hw < c[0] || this.view.cx + hw > c[2] || this.view.cy - hh < c[1] || this.view.cy + hh > c[3]) { clearTimeout(this.clipTimer); this.clipTimer = setTimeout(() => { this.roads.redraw(this.view.zoom); this.kick(); }, 140); } }
     if (!quiet) { this.onViewChange?.(); clearTimeout(this.rebuildTimer); this.rebuildTimer = setTimeout(() => { this.rebuild(); this.roads.redraw(this.view.zoom); if (this.night.on) this.night.redraw(this.view.zoom); this.kick(); }, 140); }
   }
   private applyView() {
