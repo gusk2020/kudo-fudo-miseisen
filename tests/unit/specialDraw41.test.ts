@@ -28,7 +28,8 @@ describe("Stage 41 #8: drawing an extension / a loop", () => {
   it("a line drawn far from the route, a sea crossing, and a route that does not exist are refused with reasons", () => {
     const g = game(), { sim, w } = g; with0(g); const sap = city(g, "札幌市"), hak = city(g, "函館市");
     expect(previewExtension(sim, w, "0", line(sap.pos, hak.pos, 6)).reasons[0]).toContain("近くから描き始めて"); expect(previewExtension(sim, w, "元", line(sap.pos, hak.pos, 6)).reasons[0]).toContain("まだありません");
-    const sub = subCity(w, sim.subCapital)!, tok = city(g, "徳島市"); const p = previewExtension(sim, w, "0", line(sub.pos, tok.pos, 8)); expect(p.ok).toBe(false);
+    const sub = subCity(w, sim.subCapital)!, tok = city(g, "徳島市"); const s44 = sim.s44; delete sim.s44; const p = previewExtension(sim, w, "0", line(sub.pos, tok.pos, 8)); expect(p.ok, "an older game: an extension does not cross the sea").toBe(false);
+    if (s44) { sim.s44 = s44; const q = previewExtension(sim, w, "0", line(sub.pos, tok.pos, 8)); expect(q.ok, "Stage 44: a drawn special route crosses with one bridge / tunnel within 1.5x the era's facility").toBe(true); expect(q.cross?.length).toBeGreaterThanOrEqual(1); }
   }, 900000);
   it("a loop: a new route drawn capital -> sub-capital -> back by another way becomes one closed route (no odd place), by the next symbol", () => {
     const g = game(), { sim, w } = g; sim.month = 1200; const a = homeCity(w, sim.capital)!, b = subCity(w, sim.subCapital)!, via = city(g, "長野市") ?? city(g, "金沢市");
