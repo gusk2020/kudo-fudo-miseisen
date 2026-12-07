@@ -13,6 +13,8 @@ import { seaPath } from "../render/seaPath";
 import { isLakeFerry } from "../sim/ferry";
 import type { Vec } from "../core/types";
 import type { World } from "../sim/world";
+import { readingOf, shownSymbol, specialFullName, specialRoutes, symsOf, routeComplete } from "../sim/special41";
+import { foreignName } from "../sim/hubs";
 
 export interface HlTarget { id: string; label: string; edges: string[]; air?: [Vec, Vec] }
 export const targetOfRoute = (r: SimRoute): HlTarget => ({ id: "r:" + r.id, label: routeLabel(r), edges: [...r.edges.map((x) => x.edgeId), ...r.oldEdges] });
@@ -54,6 +56,9 @@ export function buildNumberList(app: App, body: HTMLElement, st: { numClass: Num
   const sim = app.sim!, reg = sim.numreg; const w = app.world;
   if (!compact) body.append(h("small", {}, "分類ごとに1番から。一度発行された番号は別の路線に使い回されません。番号をタップすると地図で強調し、自動で拡大します(もう一度で解除)。"));
   body.append(h("div", { class: "row", id: "num-classes" }, ...NUM_CLASSES.map(([c, l]) => h("button", { id: "num-cls-" + c, type: "button", class: st.numClass === c ? "mode on" : "mode", "aria-pressed": st.numClass === c ? "true" : "false", onclick: () => { app.clearHl(false); st.numClass = c; st.numPage = 0; app.buildSheet(); } }, l))));
+  { const extra = h("div", { class: "row", id: "num-classes-44" }); for (const [c, l] of [["special", "特殊号線"], ["intl", "国際"]] as const) extra.append(h("button", { id: "num-cls-" + c, type: "button", class: (st.numClass as string) === c ? "mode on" : "mode", "aria-pressed": (st.numClass as string) === c ? "true" : "false", onclick: () => { app.clearHl(false); (st as { numClass: string }).numClass = c; st.numPage = 0; app.buildSheet(); } }, l)); body.append(extra); }   // Stage 44 (8, 13)
+  if ((st.numClass as string) === "special") { buildSpecialList(app, body); return; }
+  if ((st.numClass as string) === "intl") { buildIntlList(app, body); return; }
   if (!reg) { body.append(h("div", { class: "issue" }, "番号の記録は次の年の初めに作られます")); return; }
   const cls = st.numClass, max = maxNumber(sim, cls), list = reg.list[cls], by = new Map(list.map((e) => [e.n, e]));
   const count: Record<ChipKind, number> = { active: 0, planned: 0, unbuilt: 0, abolished: 0, void: 0, revived: 0, gap: 0 };
@@ -87,4 +92,32 @@ export function hlBounds(sim: SimState, w: World, t: HlTarget): { x0: number; y0
 export function fitView(b: { x0: number; y0: number; x1: number; y1: number }, free: { x: number; y: number; w: number; h: number }, screen: { w: number; h: number }, fillX = 0.8, maxZoom = 12, minZoom = 0.15): { cx: number; cy: number; zoom: number } {
   const bw = Math.max(b.x1 - b.x0, 4), bh = Math.max(b.y1 - b.y0, 4), zoom = Math.max(minZoom, Math.min(maxZoom, (fillX * free.w) / bw, (0.92 * free.h) / bh)), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
   return { cx: mx - (free.x + free.w / 2 - screen.w / 2) / zoom, cy: my + (free.y + free.h / 2 - screen.h / 2) / zoom, zoom };
+}
+
+/** Stage 44 (8): the special routes (国道1号, 国道0号, A号 ... the 60 symbols) in the order they were made, each with its symbol (a reading when the phone has no glyph for it), state, year, and the route it branches from; a tap shows it on the map. */
+export function buildSpecialList(app: App, body: HTMLElement) {
+  const sim = app.sim!, have = specialRoutes(sim), made = (r: SimRoute) => (r.history?.length ? Math.min(...r.history.map((x) => x.month)) : 0);
+  const order = [...new Set([...symsOf(sim), ...Object.keys(have)])].filter((k) => have[k]).sort((a, b) => made(have[a]) - made(have[b]) || (a < b ? -1 : 1));
+  body.append(h("small", {}, "特殊号線(首都と副首都を通る特別な路線)の一覧。作られた順。タップで地図に強調(もう一度で解除)。"));
+  if (!order.length) { body.append(h("div", { class: "issue", id: "sp-list-empty" }, "特殊号線はまだありません")); return; }
+  const grid = h("div", { class: "sp-list", id: "sp-list" }), all = order.map((k) => targetOfRoute(have[k]));
+  for (const k of order) {
+    const r = have[k], br = (r as SimRoute & { branchOf?: string }).branchOf, st = !r.active ? "廃止" : routeComplete(sim, r) ? "全線開通" : "工事中", y = r.gen ?? (r.history?.length ? sim.startYear + Math.floor(Math.min(...r.history.map((x) => x.month)) / 12) : sim.startYear);
+    const label = k === "1" || k === "0" ? `国道${k}号${r.gen ? `(${r.gen}年)` : ""}` : `${shownSymbol(k)}号(${readingOf(k)})`, on = app.hl?.id === "r:" + r.id;
+    grid.append(h("button", { id: "sp-item-" + r.id.replace(/[^A-Za-z0-9_-]/g, "_"), type: "button", class: "issue" + (on ? " sel" : ""), title: specialFullName(k), onclick: () => app.toggleHl(targetOfRoute(r), all) },
+      h("b", {}, label), ` ${st} ／ ${y}年〜 ／ ${r.edges.length}区間`, br ? h("small", {}, ` ／ ${br === "1" || br === "0" ? `国道${br}号` : `${shownSymbol(br)}号`}の支線`) : ""));
+  }
+  body.append(grid);
+}
+/** Stage 44 (13): the international routes: fixed links (road / railway, with their construction and opening years) and the international flights and sea lanes by destination. */
+export function buildIntlList(app: App, body: HTMLElement) {
+  const sim = app.sim!, links = sim.intl44?.links ?? [], ST: Record<string, string> = { concept: "構想", building: "工事中", suspended: "工事中断", open: "開通" };
+  body.append(h("small", {}, "国際線: 地図の外へ向かう線。外国の地図は描かず、行き先の名前だけを示します。"));
+  const box = h("div", { id: "intl-list" });
+  if (!links.length) box.append(h("div", { class: "issue", id: "intl-none" }, sim.s44 ? "国際連絡路(道路・鉄道)はまだありません(長い道路重視の積み重ねと技術で着工します)" : "このゲームには国際連絡路の仕組みがありません(Stage 44以降の新しいゲームのみ)"));
+  for (const L of links) box.append(h("div", { class: "issue", id: "intl-" + L.id }, h("b", {}, `${L.name} → ${L.destName}`), h("br"), h("small", {}, `${ST[L.state] ?? L.state} ／ ${L.mode === "road+rail" ? "道路・鉄道" : L.mode === "road" ? "道路" : "鉄道"} ／ ${L.method} ／ 着工${L.started ?? "-"}年${L.opened ? ` ／ 開通${L.opened}年` : ` ／ 進捗${Math.round(L.progress * 100)}%`}`)));
+  const routes = (sim.hubs?.routes ?? []).filter((r) => r.intl && r.state === "open"), by = new Map<string, { air: number; sea: number }>();
+  for (const r of routes) { const x = by.get(r.b) ?? { air: 0, sea: 0 }; x[r.mode as "air" | "sea"]++; by.set(r.b, x); }
+  if (by.size) box.append(h("div", { class: "issue", id: "intl-hubs" }, h("b", {}, "国際空路・国際航路(就航中)"), h("br"), h("small", {}, [...by].map(([d, x]) => `${foreignName(d)}: 空路${x.air}・航路${x.sea}`).join(" ／ "))));
+  body.append(box);
 }

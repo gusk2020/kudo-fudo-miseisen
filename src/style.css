@@ -134,7 +134,7 @@ body #sheet.mini h3 { display: none; }
 .num-grid .chip.sel { outline: 2px solid #ff00d4; }
 
 /* Stage 24: the vertical legend -- a narrow strip at the left or right edge, its own scroll, the words under each line sample */
-.legend-strip { position: fixed; top: 150px; bottom: 260px; width: 92px; z-index: 7; background: #f3efe4; border: 1px solid #9a947f; border-radius: 8px; color: #222; display: flex; flex-direction: column; overflow: hidden; }
+.legend-strip { position: fixed; top: 150px; bottom: 260px; width: 78px; z-index: 7; background: #f3efe4; border: 1px solid #9a947f; border-radius: 8px; color: #222; display: flex; flex-direction: column; overflow: hidden; }
 .legend-strip.left { left: 4px; } .legend-strip.right { right: 4px; }
 .legend-strip .lg-head { display: flex; gap: 2px; padding: 2px; border-bottom: 1px solid #9a947f; } .legend-strip .lg-head button { flex: 1; min-width: 0; padding: 4px 0; font-size: 12px; background: #e2dccb; color: #222; border: 1px solid #9a947f; border-radius: 4px; }
 .legend-strip .lg-body { flex: 1; overflow-y: auto; padding: 4px 5px 10px; touch-action: pan-y; overscroll-behavior: contain; }
@@ -151,6 +151,11 @@ body #sheet.mini h3 { display: none; }
 #intro-modal .intro-box { max-width:520px; max-height:88dvh; overflow-y:auto; background:#0b1b2b; border:2px solid var(--accent); border-radius:12px; padding:14px 16px; user-select:text; }
 #intro-modal h2 { margin:0 0 6px; font-size:18px; } #intro-modal h3 { margin:12px 0 4px; font-size:15px; } #intro-modal p { margin:4px 0; font-size:13px; line-height:1.5; }
 #intro-modal button { width:100%; margin-top:14px; min-height:48px; font-weight:700; }
+/* Stage 44 (1): short cards, two buttons side by side */
+#intro-modal .intro-box { max-height:70dvh; } #intro-modal .intro-count { font-size:12px; color:#9fb3c8; } #intro-modal .intro-card[hidden] { display:none; }
+#intro-modal .intro-nav { display:flex; gap:8px; } #intro-modal .intro-nav button { flex:1; margin-top:10px; } #intro-modal .intro-nav button.primary { background:var(--accent); color:#06121d; }
+/* Stage 44 (5): the special-route step, one compact panel */
+#sp44-head { width:100%; font-size:13px; } #sp44-head small { color:#c9d8e4; } #sp-help { font-size:11.5px; } #sp-targets button, #sp-row button { font-size:12.5px; }
 #status[hidden] { display:none; }
 #wiz-head { font-weight:700; }
 #wiz-nav { width:100%; display:flex; gap:8px; } #toolbar #wiz-nav button { flex:1; min-height:46px; }

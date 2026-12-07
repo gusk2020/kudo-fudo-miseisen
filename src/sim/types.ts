@@ -80,6 +80,9 @@ export interface SimLink { id: string; kind: "bypass"; newEdges: string[]; oldEd
 export interface StatSample { year: number; routes: number; km: number; building: number; unbuilt: number; open: number; lost: number; budget: number; pop?: number; villagePop?: number; dormant?: number; closed?: number; bypass?: number; regionsBuilding?: number; prefsWithRoad?: number; railKm?: number; roadKm?: number; airShare?: number; seaShare?: number; paxRail?: number; frRail?: number; ports?: number; airports?: number; hubs?: number; seaCargo?: number; airPax?: number; airIntl?: number; seaLanes?: number; airLanes?: number }   // paxRail / frRail (Stage 7): the railway's share of passenger-km and of freight on land
 
 /** Stage 8 (hubs.ts): a trade port. tier 1..4 (地方港湾 → 国際戦略港湾); cargo/pax are the last year's figures; hi/lo count years running full/nearly empty. */
+/** Stage 44: an international fixed link -- a road / railway bridge, undersea tunnel or floating bridge leaving the map toward a foreign destination (no foreign map is drawn; only the line and the name). */
+export interface Intl44Link { id: string; name: string; dest: string; destName: string; mode: "road+rail" | "road" | "rail"; method: string; anchor: string; state: "concept" | "building" | "suspended" | "open"; progress: number; started?: number; opened?: number; hist: { y: number; t: string }[] }
+export interface Intl44State { links: Intl44Link[]; merit: number; lastYear: number }
 export interface PortState { city: string; tier: number; since: number; until?: number; cargo: number; pax: number; load: number; hi: number; lo: number; build?: { to: number; done: number }; hist: { y: number; t: string }[] }
 /** Stage 8: an airport. A regional airport (runway 1,200-2,500 m) or an international hub (3,000 m+, expanded step by step). `site` is the cell it stands on. */
 export interface AirportState {
@@ -140,6 +143,8 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  s44?: true;                 // Stage 44: special-route crossings up to 1.5x the era's facility length, the road-priority deep-sea rule from 2500, international links (intl44.ts)
+  intl44?: Intl44State;       // Stage 44: the international fixed links (roads / railways leaving the map) and their history
   s43?: true;                 // Stage 43: a game made with the Stage 43 transport rules (islandlink37 / crossing / planning / hubs)
   north41?: true;             // Stage 42 (Issue #95): a game made with the northern towns' world rules (an island's first port at its biggest coastal town); new 1800 games only
   resumeMode?: "auto" | "autoReloc" | "idleAuto";

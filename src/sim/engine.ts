@@ -1,4 +1,5 @@
 import { fireHistory1800 } from "./history1800";
+import { reviewIntl44 } from "./intl44";
 import { POP_1800_FACTOR, RELOC_STEP_1800, START_YEAR_1800, airShiftYears, mayScheduleServiceFor, shipGrade } from "./rules1800";
 /**
  * Monthly road-network simulation. Pure and deterministic: (sim, world) -> sim, all randomness from sim.rngState.
@@ -145,7 +146,8 @@ export function* createSimGen(w: World, mapHash: string, terrainHash: string, se
   if (opts.stage3 && firstCand) { sim.special41 = true; sim.special60 = true; }
   if (opts.stage3 && opts.start1800 && firstCand) sim.north41 = true;   // Stage 42 (Issue #95): island gateway ports (hubs.ts); new 1800 games only
   if (opts.stage3 && opts.start1800 && firstCand) sim.trunk42 = true;   // Stage 42: railway trunk duty; terrain / city populations remain unchanged
-  if (opts.stage3 && opts.start1800 && firstCand) sim.s43 = true;   // Stage 43: policy-shaped fixed links, mountain corridors, airport dispersion (new 1800 games only; older saves keep their rules)
+  if (opts.stage3 && opts.start1800 && firstCand) sim.s43 = true;
+  if (opts.stage3 && opts.start1800 && firstCand) sim.s44 = true;   // Stage 44: special-route crossings (x1.5), the road-priority deep-sea rule, international links (new 1800 games only)   // Stage 43: policy-shaped fixed links, mountain corridors, airport dispersion (new 1800 games only; older saves keep their rules)
   if (e86 && sim.kaigen) { sim.kaigen.era86 = true; const f = sim.kaigen.eras[0]; f.yomi = e86.yomi; f.o86 = e86.origin; f.of = firstEraCands().length; f.picked = firstEraCands().findIndex((c) => c.name === e86.name); }   // Stage 41 #8: the special-route rules (special41.ts) for every new game; a game saved before keeps the old rule
   if (firstCand) { const cap = sim.capital ?? DEFAULT_CAPITAL; sim.roles = computeRoles(w, cap, sim.subCapital ?? (cap === DEFAULT_SUB ? DEFAULT_CAPITAL : DEFAULT_SUB), prefOfSeat(sim.palace?.pref) ?? DEFAULT_PALACE, opts.pop15 !== false, sim.subCapital2); }
   if (firstCand) { sim.econ = true; if (opts.seats14 !== false) sim.seats14 = true; if (opts.pop15 !== false) sim.pop15 = true; }   if (w.townIds) sim.towns16 = [...w.townIds]; if (w.g34new) sim.rec34 = { sites: [], log: [...w.g34new.log], done: [...w.g34new.done] }; if (w.islets) { sim.isl20 = true; if (w.t.isletVersion === 3) sim.isl36 = true; if (w.t.isletVersion === 2 || w.t.isletVersion === 3) { sim.isl22 = true; sim.sea22 = true; sim.tier23 = newTier23(); } } if (w.moves20 && opts.moves) sim.moves20 = opts.moves.map((m) => ({ pref: m.pref, pos: [m.pos[0], m.pos[1]] as Vec, by: m.by }));   // Stage 12 (the land economy), Stage 14 (the seats head the city order); seats14: false keeps a Stage 13 game
@@ -228,7 +230,7 @@ function* yearlyGen(sim: SimState, w: World): Generator<void> {
   if (sim.tech?.wk !== undefined && y > sim.startYear && y < sim.startYear + BAY_YEARS) { for (let i = 0; i < BAY_PER_YEAR; i++) { if (!seedBayFerries(sim, w, 1)) break; yield; } }   // (one ferry per slice: each access road is a pass over the whole network)
   const an = yield* analyzeGen(sim, w); yield;
   if (sim.stage3 && (sim.kaigen ? (sim.dials.privatize >= 0.5 && !!sim.operators.jnr && sim.operators.jnr.until === undefined && y > 1950) : PRIVATIZE_YEAR[eraKeyOf(sim.era)] === y)) { reformJnr(sim, w, y); yield; }
-  updatePopulation(sim, w, an, y); if (sim.econ) { sim.metro = computeMetros(sim, w, an, y, sim.metro); yield; } updateRegionShares(sim, w, sim.stage3 ? an : undefined); if (sim.hubs) reviewHubs(sim, w, an.hub, y); yield; if (sim.tier23) reviewTiers(sim, w, an, y); if (sim.sea22) yield* reviewSea22Gen(sim, w); yield;
+  updatePopulation(sim, w, an, y); if (sim.econ) { sim.metro = computeMetros(sim, w, an, y, sim.metro); yield; } updateRegionShares(sim, w, sim.stage3 ? an : undefined); if (sim.hubs) reviewHubs(sim, w, an.hub, y); if (sim.s44) reviewIntl44(sim, w, y); yield; if (sim.tier23) reviewTiers(sim, w, an, y); if (sim.sea22) yield* reviewSea22Gen(sim, w); yield;
   yield* evaluateEdgesGen(sim, w, an, y); yield;
   evaluateRoutes(sim, w, y); reviewRailLines(sim, w, y); yield;
   yield* planYearGen(sim, w, an, y);

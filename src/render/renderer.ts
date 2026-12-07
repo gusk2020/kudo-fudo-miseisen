@@ -212,7 +212,7 @@ export class Renderer {
     if (this.islets) for (const o of this.islets) {
       if (o.shape && gmOn) { this.farLandDrawn++; if (landFlat) fills.poly(o.shape).fill({ color: this.bg === "roadmap" ? ROAD_LAND : 0xbfd18d }); if (s.layers.coast) coast.poly(o.shape).stroke({ width: px(1.2), color: 0x2c3e1f }); }   // Stage 37: an island outside 地球地図日本's coastline (the northern Kurils) is drawn from its own outline   // Stage 20 / 22: the island's own outline is in the coastline above; a speck too small to see gets a small dot (never a made-up shape); one with no outline in the data, a dot too
       if ((!o.shaped || o.tiny || !gmOn) && !ringed.has(o)) { const r = px(2.6); fills.circle(o.pos[0], -o.pos[1], r).fill({ color: this.bg === "roadmap" ? ROAD_LAND : 0xbfd18d }); coast.circle(o.pos[0], -o.pos[1], r).stroke({ width: px(1.2), color: o.claim ? 0x8a3b1f : 0x2c3e1f }); }
-      if (z > 0.9 || (z > 0.45 && o.len >= 12)) { const tx = new Text({ text: o.name, style: { fontSize: 10, fill: 0x111111, stroke: { color: 0xffffff, width: 3 } } }); tx.scale.set(1 / z); tx.position.set(o.pos[0] + px(6), -o.pos[1] - px(5)); this.labels.addChild(tx); }
+      if (s.layers.islandNames !== false && (z > 0.9 || (z > 0.45 && o.len >= 12))) { const tx = new Text({ text: o.name, style: { fontSize: 10, fill: 0x111111, stroke: { color: 0xffffff, width: 3 } } }); tx.scale.set(1 / z); tx.position.set(o.pos[0] + px(6), -o.pos[1] - px(5)); this.labels.addChild(tx); }
     }
     this.base.addChild(fills);
     // lakes & features
@@ -237,11 +237,10 @@ export class Renderer {
       const c = P(featureWorldPos(pf, "fuji")); f.poly([c[0], c[1] - px(9), c[0] - px(8), c[1] + px(6), c[0] + px(8), c[1] + px(6)]).fill({ color: 0xc8483a }).stroke({ width: px(1), color: 0xffffff });
       this.overlay.addChild(f);
     }
-    if (this.featureSel && (s.step >= 3 || s.real)) {   // Issue #18: the handle -- an outline round the feature being edited, a centre dot and a rotation knob
+    if (this.featureSel && (s.step >= 3 || s.real)) {   // Issue #18: the handle -- an outline round the feature being edited and a centre dot (drag to move). Stage 44 (3): the yellow line from the centre (Fuji's summit / inside Biwa) to a round knob is gone -- it looked like a handle but nothing could grab it; turning is the ⟲ ⟳ buttons
       const ps = this.withPending(s, pending, this.featureSel), h = new Graphics(), bad = pending?.feature?.which === this.featureSel && pending.feature.bad, col = bad ? 0xe03030 : 0xffd400;
-      const poly = featureWorld(ps, this.featureSel), c = P(featureWorldPos(ps, this.featureSel)), kn = P([featureWorldPos(ps, this.featureSel)[0] + Math.cos(ps.features[this.featureSel].rot) * Math.max(...poly.map((q) => Math.hypot(q[0] - featureWorldPos(ps, this.featureSel!)[0], q[1] - featureWorldPos(ps, this.featureSel!)[1]))) * 1.0, featureWorldPos(ps, this.featureSel)[1] + Math.sin(ps.features[this.featureSel].rot) * Math.max(...poly.map((q) => Math.hypot(q[0] - featureWorldPos(ps, this.featureSel!)[0], q[1] - featureWorldPos(ps, this.featureSel!)[1]))) * 1.0]);
+      const poly = featureWorld(ps, this.featureSel), c = P(featureWorldPos(ps, this.featureSel));
       h.poly(flat(poly)).stroke({ width: px(2.5), color: col, alpha: 0.95 });
-      h.moveTo(c[0], c[1]).lineTo(kn[0], kn[1]).stroke({ width: px(1.5), color: col }); h.circle(kn[0], kn[1], px(6)).fill({ color: col }).stroke({ width: px(1), color: 0x333333 });
       h.circle(c[0], c[1], px(8)).stroke({ width: px(2.5), color: col }).fill({ color: 0xffffff, alpha: 0.5 });
       this.overlay.addChild(h);
     }
