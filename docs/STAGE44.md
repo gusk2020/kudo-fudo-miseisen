@@ -59,6 +59,9 @@ Two faults were found by these runs and fixed before the numbers above: (1) the 
 
 **Real-phone risk.** On a phone GPU an 18.8 MB upload is far quicker than 9 s but still a large copy on every zoom/pan close in, so the fix helps the phone too (not measured on a Pixel 7a). **Earlier wrong lead, kept for the record:** the dash count of the international lines was capped first (`37d2ee8`); it reduced but did not remove the failures, because the big layer was the sea routes, not the international lines.
 
+## Published 2026-12-08
+Independent trial at https://gusk2020.github.io/kudo-fudo-miseisen/stage44/ (storage names `stage44trial`), Pages run 47971247063 from `claude/release-pages-stage44trial-27615bb` (`4043f28`). Stage 41 / 42 / 43 byte-identical after the deploy (43 files, 0 changed); isolation 33/33, Stage 44 check 16/16, Stage 43 check on /stage44/ 17/17. Details and rollback: `docs/STAGE44-PUBLISH-RUNBOOK.md`. Pixel 7a not checked.
+
 ## Left open, and why
 - **#16 as one shared component**: the start and relocation flows now share the look and the button pattern, but they are still two code paths (`buildToolbarInner` setup stages / `e2200.ts` + `buildSpecialPanel`). A real merge touches the save-restore paths of both and is its own Draft.
 - **#12 effects**: an opened international link is recorded, drawn and listed; it does not yet change trade or growth (no economic model of foreign traffic by land).

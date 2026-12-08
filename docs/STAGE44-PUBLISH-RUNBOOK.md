@@ -1,9 +1,19 @@
 # Stage 44 trial — independent playtest at /stage44/: checks, publication, recovery
 
-## Status: PREPARED, NOT PUBLISHED
-- Publishing needs the owner's explicit permission **for Stage 44**. A permission given for an earlier version (Stage 42, Stage 43) is not reused, and the instruction that asked for this preparation said in as many words that it was not that permission.
-- Nothing on the live site has been changed: main is not merged, PR #101 stays Draft, no force-push, no Pages run.
-- Live now (checked 2026-12-08 with `tools/stage44-post-verify.sh before`): the 39 files in `/stage43/deployed-sha256.txt` plus the four record files, 0 different from their record; `/stage44/` answers 404.
+## Status: PUBLISHED 2026-12-08 (independent trial at /stage44/)
+- Permission: the owner's conditional permission for Stage 44 only ("安全検査が全件成功した場合に限り、既存版を維持した独立試遊版の公開を許可します").
+- Gate before publishing: PR #101 head `27615bb` (code = `10d3701`, the tap67 z1.2 fix) green on 5 runs with 0 failures -- CI push x2 (run 47947220258 attempts 1-2), CI PR x2 (run 47947228820 attempts 1-2), CI push on the frozen branch x1 (47958629622) -- plus the package run 47947220311.
+- Frozen branch: `claude/release-pages-stage44trial-27615bb`, head `4043f28` (only `.github/workflows/pages.yml` differs from `27615bb`).
+- Before record: `tools/stage44-post-verify.sh before` -- 43 live files, 0 different from their record.
+- Deploy: "Pages" run **47971247063** (workflow_dispatch on the frozen branch), build success, deploy success, finished 2026-12-08T02:33Z.
+- After, all against https://gusk2020.github.io:
+  - `tools/stage44-post-verify.sh after`: Stage 41 + /stage42/ + /stage43/ and their records, 43 files, **0 changed**; `/stage44/` 200; whole site equal to `/stage44/deployed-sha256.txt` (52 files); problems 0.
+  - HTTP: `/`, `/stage42/`, `/stage43/`, `/stage44/` all 200.
+  - `tools/isolation-check3.mjs --origin ... --with44`: **33/33** (save/load/reload on each of the four sites, every older database byte-identical after the later sites ran, no trial key in Stage 41's). Note: without `--with44` a remote run checks only three sites (24/24); the flag is required for the live check.
+  - `tools/stage44-trial-check.mjs --origin ...`: **16/16**, no page errors.
+  - `tools/stage43-trial-check.mjs --origin ... --trial stage44/`: **17/17**, no page errors.
+- Not done (not permitted): merge to main, PR #101 Ready, force-push, deleting any save.
+- Not verified: the Pixel 7a (touch, speed, heat, real GPU).
 
 ## Layout after publication (one origin, four paths, four storage names)
 
