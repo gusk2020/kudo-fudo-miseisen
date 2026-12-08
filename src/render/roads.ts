@@ -10,6 +10,7 @@ import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
 import { FOREIGN, hubsAt, portSite } from "../sim/hubs";
 import { INTL44, intlDef } from "../sim/intl44";
+import { placeIntlLabel } from "./intlLabel45";
 const INTL_MAX_DASHES = 60, INTL_HUB_MAX_ZOOM = 0.8;   // (0.8: the international flights and sea lanes only on a wide view -- at 1.2 a phone shows ~350 km, and those lines only cross the screen)   // Stage 44 (13): the cost of the international lines stays small on a phone
 import { pickCityCircles } from "./cityCircles";
 import { tierOf } from "../sim/tier23";
@@ -75,7 +76,7 @@ export class RoadLayer {
   container = new Container(); private last: RoadArgs | null = null; private sig = "";
   // Everything below is created once and reused: creating and destroying Graphics/Text on every redraw leaked ~130 KB each time (Issue #7).
   private g = Object.fromEntries(KEYS.map((k) => [k, new Graphics()])) as Record<string, Graphics>;
-  private nameLayer = new Container(); private names: Text[] = []; private intlTexts: Text[] = []; /** Stage 44: what the last drawing put off the map (tests) */ intlDrawn = { links: 0, air: 0, sea: 0, labels: [] as string[] }; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
+  private nameLayer = new Container(); private names: Text[] = []; private intlTexts: Text[] = []; /** Stage 44: what the last drawing put off the map (tests) */ intlDrawn: { links: number; air: number; sea: number; labels: string[]; spots: { name: string; at: Vec; w: number; h: number; onScreen: boolean; beyondLand: boolean }[] } = { links: 0, air: 0, sea: 0, labels: [] as string[], spots: [] }; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
   constructor() { for (const k of KEYS.filter((k) => k !== "ov")) this.container.addChild(this.g[k]); this.container.addChild(this.signLayer, this.nameLayer, this.g.ov); }
   private nameText(i: number): Text { let t = this.names[i]; if (!t) { t = new Text({ text: "", style: { fontSize: 12, fontWeight: "700", fill: 0x111111, stroke: { color: 0xffffff, width: 3 } } }); this.names[i] = t; this.nameLayer.addChild(t); } return t; }
   private sign(i: number) {
@@ -171,11 +172,11 @@ export class RoadLayer {
    *  Display only: switching any of them off changes nothing in the game. */
   /** at most this many dashes per international line; flights and sea lanes only below this zoom (at city zoom they would cross the screen with their names off it) */
   private drawIntl(a: RoadArgs, sim: SimState, w: World, zoom: number, px: (n: number) => number, lite: boolean) {
-    this.intlDrawn = { links: 0, air: 0, sea: 0, labels: [] }; for (const t of this.intlTexts) t.visible = false;
+    this.intlDrawn = { links: 0, air: 0, sea: 0, labels: [], spots: [] }; for (const t of this.intlTexts) t.visible = false;
     if (a.layers.intl === false) return; const hide = new Set(a.hide ?? []), g = this.g.lanes;
     const c0 = w.cellPos(0), c1 = w.cellPos(w.N - 1), x0 = Math.min(c0[0], c1[0]), x1 = Math.max(c0[0], c1[0]), y0 = Math.min(c0[1], c1[1]), y1 = Math.max(c0[1], c1[1]);
     const toEdge = (p: Vec, d: Vec): Vec => { let t = Infinity; if (d[0] > 1e-9) t = Math.min(t, (x1 - p[0]) / d[0]); if (d[0] < -1e-9) t = Math.min(t, (x0 - p[0]) / d[0]); if (d[1] > 1e-9) t = Math.min(t, (y1 - p[1]) / d[1]); if (d[1] < -1e-9) t = Math.min(t, (y0 - p[1]) / d[1]); t = isFinite(t) ? Math.max(0, t) : 0; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
-    const labelAt = new Map<string, Vec>();
+    const labelAt = new Map<string, { to: Vec; from: Vec; dir: Vec }>();   // (Stage 45: where each destination's first line starts and heads, for placing its name beyond the islands)
     const clip = this.lastClip; const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.min(INTL_MAX_DASHES, Math.floor(L / (dash * 2))));   /* (a line across the map at city zoom would be a thousand dashes: at most INTL_MAX_DASHES, longer dashes instead) */ for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); if (clip) { const ax = p[0] + (q[0] - p[0]) * t0, ay = p[1] + (q[1] - p[1]) * t0, bx = p[0] + (q[0] - p[0]) * t1, by = p[1] + (q[1] - p[1]) * t1; if (Math.max(ax, bx) < clip[0] || Math.min(ax, bx) > clip[2] || Math.max(ay, by) < clip[1] || Math.min(ay, by) > clip[3]) continue; } g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
     // fixed links
     for (const L of sim.intl44?.links ?? []) {
@@ -184,7 +185,7 @@ export class RoadLayer {
       const off = road && rail ? px(2.2) : 0, n: Vec = [-d.dir[1] * off, d.dir[0] * off];
       if (road) seg([from[0] + n[0], from[1] + n[1]], [to[0] + n[0], to[1] + n[1]], open ? 0xd9534f : 0x9a7a7a, open ? 4 : 2, open ? 0.95 : 0.7, open ? 0 : px(6));
       if (rail) seg([from[0] - n[0], from[1] - n[1]], [to[0] - n[0], to[1] - n[1]], open ? 0x2a2a6a : 0x7a7a9a, open ? 3 : 1.6, open ? 0.95 : 0.7, open ? 0 : px(6));
-      this.intlDrawn.links++; if (!labelAt.has(d.destName)) labelAt.set(d.destName, to);
+      this.intlDrawn.links++; if (!labelAt.has(d.destName)) labelAt.set(d.destName, { to, from, dir: d.dir });
     }
     // international flights and sea lanes (the busiest few per destination)
     const at = zoom < INTL_HUB_MAX_ZOOM ? hubsAt(sim, Number.POSITIVE_INFINITY) : null, per = lite ? 1 : zoom < 0.5 ? 2 : 4;   // (zoomed in, nothing below is drawn: skip the route filtering too)
@@ -197,17 +198,20 @@ export class RoadLayer {
         for (const r of rs.sort((p, q) => q.vol - p.vol).slice(0, per)) {
           const from = mode === "sea" ? portSite(w, r.a) : (() => { const ap = at.airports.find((x) => x.city === r.a); return ap ? w.cellPos(ap.site) : w.cityById.get(r.a)?.pos ?? null; })(); if (!from) continue;
           const to = toEdge(from, f.dir); seg(from, to, mode === "air" ? 0x4f78b4 : 0x1f8fb0, mode === "air" ? 1.6 : 2, 0.45, px(mode === "air" ? 7 : 5)); this.intlDrawn[mode]++;
-          if (!labelAt.has(f.name)) labelAt.set(f.name, to);
+          if (!labelAt.has(f.name)) labelAt.set(f.name, { to, from, dir: f.dir });
         }
       }
     }
-    // the destinations' names, inside the edge
-    let i = 0; const half = (n: number) => n / 2 / zoom;
-    for (const [name, p] of labelAt) {
+    // the destinations' names (Stage 45 (3)): beyond the outermost island in the route's heading, on the screen when that can be done without touching an island (intlLabel45.ts)
+    let i = 0; const scr = this.screenBox?.() ?? null, ext: [Vec, Vec][] = [];
+    for (const [name, L] of labelAt) {
       let t = this.intlTexts[i]; if (!t) { t = new Text({ text: "", style: { fontSize: 11, fontWeight: "700", fill: 0x1b2a4a, stroke: { color: 0xffffff, width: 3 } } }); this.intlTexts[i] = t; this.nameLayer.addChild(t); }
-      t.text = name; t.visible = true; t.scale.set(1 / zoom); const tw = t.width, th = t.height;
-      t.position.set(Math.max(x0, Math.min(x1 - tw, p[0] - half(tw * zoom))), -Math.min(y1 - 0, Math.max(y0 + th, p[1] + half(th * zoom)))); i++; this.intlDrawn.labels.push(name);
+      t.text = name; t.visible = true; t.scale.set(1 / zoom); const tw = t.width, th = t.height, dn = Math.hypot(L.dir[0], L.dir[1]) || 1, d: Vec = [L.dir[0] / dn, L.dir[1] / dn];
+      const sp = placeIntlLabel(w, L.from, d, tw, th, scr, px(10)); t.position.set(sp.at[0] - tw / 2, -(sp.at[1] + th / 2)); i++; this.intlDrawn.labels.push(name); this.intlDrawn.spots.push({ name, at: sp.at, w: tw, h: th, onScreen: sp.onScreen, beyondLand: sp.beyondLand });
+      const tTo = (L.to[0] - L.from[0]) * d[0] + (L.to[1] - L.from[1]) * d[1], tAt = (sp.at[0] - L.from[0]) * d[0] + (sp.at[1] - L.from[1]) * d[1] - (Math.abs(d[0]) * tw + Math.abs(d[1]) * th) / 2;
+      if (tAt > tTo + px(4) && Math.abs((sp.at[0] - L.from[0]) * d[1] - (sp.at[1] - L.from[1]) * d[0]) < px(2)) ext.push([L.to, [L.from[0] + d[0] * tAt, L.from[1] + d[1] * tAt]]);   // the line runs on to its name when the name is further out than the map's edge
     }
+    for (const [p, q] of ext) seg(p, q, 0x6a7a9a, 1.2, 0.5, px(4));
     void INTL44;
   }
   /** Stage 8/9: ports and airports, each in two sizes only (large: 国際拠点港湾以上 / 国際ハブ空港; small: the rest), and the busiest domestic flights.
@@ -245,6 +249,8 @@ export class RoadLayer {
   /** Stage 44: the world rectangle worth drawing dashes in (the screen with one screen of margin on every side; set by the renderer). A redraw follows every
    *  view change (renderer.setView), so a pan of more than a screen shows the dashes there a moment later; nothing else is clipped. */
   viewBox: (() => readonly [number, number, number, number]) | null = null;
+  /** Stage 45: the visible screen in world km (the international names are kept on it when they can be) */
+  screenBox: (() => readonly [number, number, number, number]) | null = null;
   /** the clip the last drawing used (the renderer redraws when a quiet view change leaves it) */
   lastClip: readonly [number, number, number, number] | null = null;
   redraw(zoom: number) { if (this.last) { this.sig = ""; this.set(this.last, zoom); } }
