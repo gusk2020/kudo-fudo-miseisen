@@ -86,6 +86,9 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   if (raw.isl36 !== undefined && raw.isl36 !== true) delete raw.isl36;
   if (raw.s43 !== undefined && raw.s43 !== true) delete raw.s43;   // Stage 43
   if (raw.s44 !== undefined && raw.s44 !== true) delete raw.s44;   // Stage 44
+  for (const k of ["s45", "jnr45"] as const) if (raw[k] !== undefined && raw[k] !== true) delete raw[k];   // Stage 45
+  if (raw.track45 !== undefined && ![0, 1, 2].includes(raw.track45)) delete raw.track45;
+  for (const e of Object.values<any>(raw.edges)) if (e.horse45 !== undefined && !(raw.jnr45 && (e.horse45 === 0 || e.horse45 === 1) && e.mode === "rail")) delete e.horse45;   // (only a rail-first game has horse-drawn sections)
   if (raw.intl44 !== undefined && (typeof raw.intl44 !== "object" || raw.intl44 === null || !Array.isArray((raw.intl44 as { links?: unknown }).links))) delete raw.intl44;   // Stage 44: international links (a malformed record is dropped, never guessed)
   if (raw.north41 !== undefined && raw.north41 !== true) delete raw.north41;   // Stage 42 (Issue #95)
   if (raw.relocFirst !== undefined && !(Number.isInteger(raw.relocFirst) && raw.relocFirst >= (raw.rules1800 === true ? 1900 : 1950) && raw.relocFirst <= 3500)) delete raw.relocFirst;   /* (an 1800-start game's own first boundary is 1900: with the old floor of 1950 it was thrown away on every load and a different schedule made up -- found by tools/compat-check.mjs against the live Stage 38 build) */   // Stage 28 (absent = an older game: it takes its origin from its own history when loaded, adoptRelocSchedule)

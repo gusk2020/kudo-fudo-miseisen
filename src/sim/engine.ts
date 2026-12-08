@@ -51,7 +51,9 @@ import { realToLonLat } from "../core/data";
 import type { Vec } from "../core/types";
 import { autoEraIdx, autoStance } from "./simple41";
 import { firstEraCands } from "./era86";
-import { isSpecialSym, specialOfficial } from "./special41";
+import { isSpecialSym, jnrOfficial, specialOfficial } from "./special41";
+import { trackMaintK } from "./track45";
+import { reviewTrack45 } from "./jnr45";
 import { BRIDGE_RECORD, SEA_AIR_TUNNEL_CAP_KM, seaAirPriority } from "./fiction41";
 import { CAND_1945, chooseEra, kaigenDue, newKaigen, openKaigen, relocFirstOf, stanceAt, type EraCand } from "./kaigen";
 import { facCost, planYearGen } from "./planning";
@@ -95,7 +97,7 @@ export function ev(sim: SimState, kind: string, text: string, cause: string, ref
 }
 export const prefName = (id: string) => JAPAN.prefectures.find((p) => p.id === id)?.name ?? id;
 /** Official name only (国道N号). */
-export const routeOfficial = (r: SimRoute) => r.special && isSpecialSym(r.special) ? specialOfficial(r.special) : r.kaido ? `${r.kaido}(${GRADE_LABEL[r.grade]}${r.number}号)` : GRADE_MODE[r.grade] === "rail" ? `${r.opName ?? GRADE_LABEL[r.grade]}${r.number}号線` : `${r.scope === "JP" ? "" : prefName(r.scope) + " "}${GRADE_LABEL[r.grade]}${r.number}号${r.gen ? `(${r.gen}年)` : ""}`;
+export const routeOfficial = (r: SimRoute) => r.special && isSpecialSym(r.special) ? (r.grade === "jnr" ? jnrOfficial(r.special) : specialOfficial(r.special)) : r.kaido ? `${r.kaido}(${GRADE_LABEL[r.grade]}${r.number}号)` : GRADE_MODE[r.grade] === "rail" ? `${r.opName ?? GRADE_LABEL[r.grade]}${r.number}号線` : `${r.scope === "JP" ? "" : prefName(r.scope) + " "}${GRADE_LABEL[r.grade]}${r.number}号${r.gen ? `(${r.gen}年)` : ""}`;
 /** Official name plus the earned nickname, if any: 国道N号(通称:酷道). */
 export const routeLabel = (r: SimRoute) => routeOfficial(r) + (r.nick ? `(通称:${NICK_LABEL[r.grade]})` : "");
 export const yearOf = (sim: SimState) => monthToYM(sim.startYear, sim.month).year;
@@ -147,6 +149,7 @@ export function* createSimGen(w: World, mapHash: string, terrainHash: string, se
   if (opts.stage3 && opts.start1800 && firstCand) sim.north41 = true;   // Stage 42 (Issue #95): island gateway ports (hubs.ts); new 1800 games only
   if (opts.stage3 && opts.start1800 && firstCand) sim.trunk42 = true;   // Stage 42: railway trunk duty; terrain / city populations remain unchanged
   if (opts.stage3 && opts.start1800 && firstCand) sim.s43 = true;
+  if (opts.stage3 && opts.start1800 && firstCand) { sim.s45 = true; if (firstCand.stance === "shoka") { sim.jnr45 = true; const j = sim.operators.jnr; if (j) { j.since = sim.startYear; j.note = "国有の鉄道(架空史: 鉄道重視で始まった国。1800年の国鉄1号線は馬車が引く石の案内路から)"; } } }   // Stage 45: rail-priority planner scale (new 1800 games); a game STARTED rail-first builds its special lines as 国鉄 railways (fixed for the whole game)
   if (opts.stage3 && opts.start1800 && firstCand) sim.s44 = true;   // Stage 44: special-route crossings (x1.5), the road-priority deep-sea rule, international links (new 1800 games only)   // Stage 43: policy-shaped fixed links, mountain corridors, airport dispersion (new 1800 games only; older saves keep their rules)
   if (e86 && sim.kaigen) { sim.kaigen.era86 = true; const f = sim.kaigen.eras[0]; f.yomi = e86.yomi; f.o86 = e86.origin; f.of = firstEraCands().length; f.picked = firstEraCands().findIndex((c) => c.name === e86.name); }   // Stage 41 #8: the special-route rules (special41.ts) for every new game; a game saved before keeps the old rule
   if (firstCand) { const cap = sim.capital ?? DEFAULT_CAPITAL; sim.roles = computeRoles(w, cap, sim.subCapital ?? (cap === DEFAULT_SUB ? DEFAULT_CAPITAL : DEFAULT_SUB), prefOfSeat(sim.palace?.pref) ?? DEFAULT_PALACE, opts.pop15 !== false, sim.subCapital2); }
@@ -224,7 +227,8 @@ function* yearlyGen(sim: SimState, w: World): Generator<void> {
   if (sim.rules1800) { const g = shipGrade(sim, y); for (const e of Object.values(sim.edges)) if (e.facility === "ferry" && (e.shipGrade ?? 0) !== g) e.shipGrade = g; }   // Stage 40 (#66 B): the ships of the ferry routes follow the year's grade (monotone)
   if (sim.oldmuni40) syncOldCities(sim, w);   // Issue #67: the world holds exactly this game's promoted cities (a shared world may hold another game's)
   if (sim.oldmuni40 && y > sim.startYear) { foundOldMunicipalities(sim, w, y); promoteSettlements(sim, w, y); if (sim.promote40) promoteOldCities(sim, w, y); }   // Stage 40: old municipalities come into being and are promoted in stages
-  if (sim.rules1800 && y > sim.startYear) fireHistory1800(sim, y);   // Stage 36: the technology rows and the fictional history of an 1800 game
+  if (sim.rules1800 && y > sim.startYear) fireHistory1800(sim, y);
+  if (sim.jnr45) reviewTrack45(sim, y);   // Stage 45: the horse-drawn track of a rail-first game, upgraded in place as the railway technology arrives   // Stage 36: the technology rows and the fictional history of an 1800 game
   if (sim.stage3) { applyYearEvents(sim, y); openStraits(sim, w, y); sim.dials = composeDials(sim, y); ensureHubs(sim, w, hubYear(sim, y)); }
   // Stage 13: the rest of the 1950s bay and strait ferries come in a few at a time (ferry.ts: BAY_FIRST)
   if (sim.tech?.wk !== undefined && y > sim.startYear && y < sim.startYear + BAY_YEARS) { for (let i = 0; i < BAY_PER_YEAR; i++) { if (!seedBayFerries(sim, w, 1)) break; yield; } }   // (one ferry per slice: each access road is a pass over the whole network)
@@ -514,7 +518,7 @@ function railMonthly(sim: SimState, w: World, railB: number) {
     let pool = rev.get(op)! + (op === "jnr" ? M * dl.jnrSubsidy : M * (1 - dl.jnrSubsidy) * (rev.get(op)! / othersRev));
     const es = byOp.get(op)!.sort((a, b) => b.traffic - a.traffic || (a.id < b.id ? -1 : 1));
     for (const e of es) {
-      const cost = e.lengthKm * RAIL_MAINT[e.standard] * upkeepMult(w, e) * (e.quality < 50 ? 1.5 : 1) * (e.state === "dormant" ? 0.15 : 1), ok = pool >= cost;
+      const cost = e.lengthKm * RAIL_MAINT[e.standard] * trackMaintK(e) * upkeepMult(w, e) * (e.quality < 50 ? 1.5 : 1) * (e.state === "dormant" ? 0.15 : 1), ok = pool >= cost;
       if (ok) pool -= cost;
       const decay = RAIL_DECAY * (1 + e.maxGradePct / 12) * (e.standard === "highgrade" ? 0.6 : 1);
       if (ok) { e.quality = Math.min(100, e.quality + 0.3 - 0.3 * decay); e.weathering = Math.max(0, e.weathering - 0.08); }

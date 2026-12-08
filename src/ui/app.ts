@@ -7,10 +7,9 @@ import { ORIGIN_LABEL, STANCE_CHOICES, firstEraCands } from "../sim/era86";
 const STANCE_LABEL86: Record<string, string> = { heisei: "均衡", shubun: "道路重視", shoka: "鉄道重視", kairo: "海路重視", kuuro: "空路重視" };
 import { nightField } from "../sim/night41";
 import { glyphState, installGlyphCheck } from "./glyph41";
-import { SPECIAL_SYMS, canBuildNext, nextSpecial, specialFullName, specialRoutes, specialOfficial as specialOfficialOf0 } from "../sim/special41";
+import { SPECIAL_SYMS, canBuildNext, nextSpecial, specialFullNameFor, specialLineWord, specialOfficialFor, specialRoutes } from "../sim/special41";
 import { applyBranch, performBranch } from "../sim/special44";
 import { checkExtension, checkFree, checkLoop, freePassKm, performExtension, performFree, performLoop, previewExtension, splitFree, splitLoop, type ExtPreview } from "../sim/specialDraw41";
-const specialOfficialOf = (sym: string) => (sym === "1" || sym === "0" ? `国道${sym}号` : specialOfficialOf0(sym));
 import { facilityFiction, fictionMark } from "../sim/fiction41";
 import type { RecLog } from "../sim/reclaim34";
 import { buildIndex } from "../sim/network";
@@ -752,7 +751,7 @@ export class App {
     return { capital: sim.capitalPos ?? homeCity(w, a.capital)?.pos ?? pos(a.capital), sub: sim.subPos ?? subCity(w, a.sub)?.pos ?? pos(a.sub), sub2: sim.subCapital2 ? sim.subPos2 ?? subCity(w, sim.subCapital2)?.pos ?? pos(sim.subCapital2) : null, palace: sim.palace?.pos ?? pos(a.palace) };
   }
   /** Stage 41 #8: what this relocation's line is called: 国道0号 (the first), or the next special symbol of the game (A号 ...). `done` = after it was opened (the symbol just used) */
-  road0Name(): string { const sim = this.sim; if (!sim?.special41) return "国道0号"; if (this.spMode === "extend" && this.spSym) return `${specialFullName(this.spSym)}の延長`; if (this.spMode === "branch" && this.spSym) { const n = nextSpecial(sim); return n ? `${specialFullName(n)}(${specialFullName(this.spSym)}の支線)` : `${specialFullName(this.spSym)}の支線`; } const sym = nextSpecial(sim) ?? "0"; return sym === "0" || sym === "1" ? "国道0号" : specialFullName(sym); }
+  road0Name(): string { const sim = this.sim; if (!sim?.special41) return "国道0号"; if (this.spMode === "extend" && this.spSym) return `${specialFullNameFor(this.sim, this.spSym)}の延長`; if (this.spMode === "branch" && this.spSym) { const n = nextSpecial(sim); return n ? `${specialFullNameFor(this.sim, n)}(${specialFullNameFor(this.sim, this.spSym)}の支線)` : `${specialFullNameFor(this.sim, this.spSym)}の支線`; } const sym = nextSpecial(sim) ?? "0"; return sim.jnr45 ? specialFullNameFor(sim, sym) : sym === "0" || sym === "1" ? "国道0号" : specialFullNameFor(sim, sym); }
   /** Stage 41 #8: at a relocation the player may build the next special route (a line, or a loop when the line comes back to the capital) or EXTEND one that exists */
   spMode: "new" | "extend" | "branch" = "new"; spSym: string | null = null;
   setSpMode(mode: "new" | "extend" | "branch", sym: string | null = null) { this.spMode = mode; this.spSym = sym; delete this.cerDraft.kokudo0; this.cerSel = null; this.renderRoads(); this.buildUI(); }
@@ -806,7 +805,7 @@ export class App {
     const nm = this.road0Name(), done = () => { this.spMode = "new"; this.spSym = null; };
     if (sim.special41 && (d.prev as ExtPreview & { branch?: true }).branch && this.spSym) {   // Stage 44 (7): a branch: the next symbol, a route of its own from the chosen one
       const b = performBranch(sim, w, this.spSym, d.pts); const r = b.routeId ? sim.routes[b.routeId] : null; if (!b.ok || !r) { this.toast(`分岐できませんでした: ${b.reason}`); return; }
-      close2200(sim, { routeId: r.id, reusedKm: 0, restoredKm: 0, newKm: b.newKm, costBu: 0, spurs: 0 }); delete this.cerDraft.kokudo0; this.tool = "view"; done(); this.toast(`${specialFullName(b.sym!)}が開通(${specialFullName((r as typeof r & { branchOf?: string }).branchOf ?? "")}の支線・新設${b.newKm}km)`); this.renderRoads(); this.buildUI(); void this.persist(true); void this.takeCheckpoint(); return;
+      close2200(sim, { routeId: r.id, reusedKm: 0, restoredKm: 0, newKm: b.newKm, costBu: 0, spurs: 0 }); delete this.cerDraft.kokudo0; this.tool = "view"; done(); this.toast(`${specialFullNameFor(this.sim, b.sym!)}が開通(${specialFullNameFor(this.sim, (r as typeof r & { branchOf?: string }).branchOf ?? "")}の支線・新設${b.newKm}km)`); this.renderRoads(); this.buildUI(); void this.persist(true); void this.takeCheckpoint(); return;
     }
     if (sim.special41 && (d.prev as ExtPreview).ext) {   // an extension: no new symbol, and no need for the previous route to be complete
       const x = performExtension(sim, w, d.prev as ExtPreview), r = specialRoutes(sim)[(d.prev as ExtPreview).sym]; if (!x.ok || !r) { this.toast(`延長できませんでした: ${x.reason}`); return; }
@@ -862,7 +861,7 @@ export class App {
     if (!d.strokes.length) { d.pts = []; d.prev = { ok: false, reasons: ["線がありません。描いてください"], cells: [], path: [], lengthKm: 0, passes: [], maxGradePct: 0, endName: "" }; this.saveCer(); return; }
     d.pts = d.strokes.flat(); const st = seatsOf(this.s);
     if (kind === "kokudo0" && this.sim?.special41 && this.spMode === "branch" && this.spSym) {   // Stage 44 (7): a branch -- the next special route, starting on the chosen one (tried on a copy; the reason when it cannot be made)
-      const p = previewExtension(this.sim, w, this.spSym, d.pts, { snapKm: snapKmFor(this.r.view.zoom) }); if (p.ok) { const t = applyBranch(JSON.parse(JSON.stringify(this.sim)) as SimState, w, this.spSym, d.pts); if (!t.ok) { p.ok = false; p.reasons = [t.reason]; } else p.note = `${specialFullName(t.sym!)}・${specialFullName(this.spSym)}の支線${t.crossings ? `・橋/トンネル${t.crossings}か所` : ""}`; }
+      const p = previewExtension(this.sim, w, this.spSym, d.pts, { snapKm: snapKmFor(this.r.view.zoom) }); if (p.ok) { const t = applyBranch(JSON.parse(JSON.stringify(this.sim)) as SimState, w, this.spSym, d.pts); if (!t.ok) { p.ok = false; p.reasons = [t.reason]; } else p.note = `${specialFullNameFor(this.sim, t.sym!)}・${specialFullNameFor(this.sim, this.spSym)}の支線${t.crossings ? `・橋/トンネル${t.crossings}か所` : ""}`; }
       (p as ExtPreview & { branch?: true }).branch = true; d.prev = p; this.saveCer(); return; }
     if (kind === "kokudo0" && this.sim?.special41 && this.spMode === "extend" && this.spSym) {   // Stage 41 #8: an extension of an existing special route (tried on a copy: a line that breaks the one-stroke rule is refused here, with the reason)
       const p = previewExtension(this.sim, w, this.spSym, d.pts, { snapKm: snapKmFor(this.r.view.zoom) }); if (p.ok) { const c = checkExtension(this.sim, w, p); if (!c.ok) { p.ok = false; p.reasons = [c.reason]; } else p.note = c.loop ? "環状になります" : p.closes ? "路線に戻ってつながります" : ""; } d.prev = p; return; }
@@ -1121,7 +1120,7 @@ export class App {
       return;
     }
     const tb = $("toolbar"); tb.replaceChildren(); tb.classList.remove("compact"); const st = this.stepId;
-    const TOOL_NAMES: Record<Tool, string> = { create: "新規: 平地に山か湖を作る", range: "山脈: 一覧か地図で選んで、増強・減衰", seatpick: "首都・副首都・皇居の位置: 地図をタップ", "cer-kokudo1": "国道1号を描く", "cer-fudo1": "府道1号を描く", "cer-kokudo0": "国道0号を描く", pick: "風景JSON: 地点を選ぶ", why: "なぜ変化したか: 道路をタップ", view: "表示(パン・ズームのみ)", pull: "引っ張る", bulge: "膨らます", dent: "凹ます", move: "移動", feature: "琵琶湖/富士山の移動", "ridge-sw": "南西の山脈を描く", "ridge-ne": "北東の山脈を描く", "ridge-edit": "山脈の点を動かす", "ridge-pick": "山脈の区間を選ぶ" };
+    const TOOL_NAMES: Record<Tool, string> = { create: "新規: 平地に山か湖を作る", range: "山脈: 一覧か地図で選んで、増強・減衰", seatpick: "首都・副首都・皇居の位置: 地図をタップ", "cer-kokudo1": `${this.firstLineName()}を描く`, "cer-fudo1": "府道1号を描く", "cer-kokudo0": `${this.road0Name()}を描く`, pick: "風景JSON: 地点を選ぶ", why: "なぜ変化したか: 道路をタップ", view: "表示(パン・ズームのみ)", pull: "引っ張る", bulge: "膨らます", dent: "凹ます", move: "移動", feature: "琵琶湖/富士山の移動", "ridge-sw": "南西の山脈を描く", "ridge-ne": "北東の山脈を描く", "ridge-edit": "山脈の点を動かす", "ridge-pick": "山脈の区間を選ぶ" };
     if (this.store.locked && (st === "honshu" || st === "islands" || st === "features")) {
       tb.append(h("div", { id: "lock-banner", role: "status" }, "🔒 地図は最終確定済みのためロック中(閲覧のみ)"), h("button", { id: "unlock-map", type: "button", onclick: () => this.unlockMap() }, "ロックを解除して編集"));
       return;
@@ -1190,10 +1189,10 @@ export class App {
     tb.append(h("div", { class: "note sp44-head", id: "sp44-head", role: "status" }, h("b", {}, "特殊号線を作りますか"), h("small", {}, " 遷都 3/4・時間は止まっています")));
     if (sim.special41) {
       const have = specialRoutes(sim), gate = canBuildNext(sim), existing = SPECIAL_SYMS.filter((sym) => have[sym]?.active), row = h("div", { class: "grp", id: "sp-row" });
-      row.append(this.tbtn(`新規: ${gate.sym ? specialFullName(gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
+      row.append(this.tbtn(`新規: ${gate.sym ? specialFullNameFor(this.sim, gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
       if (existing.length) row.append(this.tbtn("分岐", this.spMode === "branch", () => this.setSpMode("branch", this.spSym && have[this.spSym]?.active ? this.spSym : existing[existing.length - 1]), "sp-mode-branch"));
       tb.append(row);
-      if (existing.length) { const tr = h("div", { class: "grp", id: "sp-targets" }); for (const sym of existing) tr.append(this.tbtn(`${this.spMode === "branch" ? "分岐元" : "延長"}: ${specialOfficialOf(sym)}`, this.spMode !== "new" && this.spSym === sym, () => this.setSpMode(this.spMode === "branch" ? "branch" : "extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym))); tb.append(tr); }
+      if (existing.length) { const tr = h("div", { class: "grp", id: "sp-targets" }); for (const sym of existing) tr.append(this.tbtn(`${this.spMode === "branch" ? "分岐元" : "延長"}: ${specialOfficialFor(this.sim, sym)}`, this.spMode !== "new" && this.spSym === sym, () => this.setSpMode(this.spMode === "branch" ? "branch" : "extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym))); tb.append(tr); }
       tb.append(h("div", { class: "note", id: "sp-help" }, this.spMode === "extend" ? "延長: 緑の線(この路線)の端か途中から描きます。戻ると環状。" + (sim.s44 ? "海は橋・トンネル(技術の1.5倍まで)で渡れます。" : "") : this.spMode === "branch" ? "分岐: 緑の線(分岐元)の途中から描きます。新しい記号の別路線になります。" : gate.ok ? "新規: 首都と副首都を通るように描きます。首都へ戻ると環状。" : `新規は作れません: ${gate.reason}`));
     }
     const g0 = h("div", { class: "grp", id: "road0-row" });
@@ -1263,6 +1262,8 @@ export class App {
   // what was chosen (it all lives in the game state, so going back loses nothing), and re-asks only what a change really affects: every confirmed stage remembers a signature of what it depends on. ----
   wizStage = 0; wizReview = false; private wizOk: ({ sig: string } | null)[] = [null, null, null, null];
   readonly WIZ_LABELS = ["地形変更", "元号選択", "首都・副首都・皇居", "1号線の配置", "最終確認"];
+  /** Stage 45 (5): the first special line of the game being set up: 国鉄1号線 (a railway; the horse-drawn stone guideway of 1800) when the game starts rail-first, else 国道1号. */
+  firstLineName(): string { return this.sim?.ceremonyDone ? (this.sim.jnr45 ? "国鉄1号線" : "国道1号") : START_1800 && this.era86.stance === "shoka" ? "国鉄1号線" : "国道1号"; }
   wizardActive() { return this.real && !this.sim && !this.pendingSim; }
   private wizSig(k: number): string {
     const terr = stateKey(this.s), seats = JSON.stringify([this.s.capital, this.s.subCapital, this.s.palace, this.s.capitalPos ?? null, this.s.subPos ?? null, this.s.palacePos ?? null]);
@@ -1284,7 +1285,7 @@ export class App {
   wizConfirm() {
     const k = this.wizStage; if (k > 3) return;
     if (k === 0) { if (this.generating || !this.terrain) { this.toast("地形を作り直し中です。終わるまでお待ちください"); return; } if (this.issues.some((i) => i.severity === "error" && i.step === "features")) { this.toast("地形に不正があります。直してから決定してください"); return; } }
-    if (k === 3 && !this.cerReady()) { this.toast("国道1号を描いて、✓が付いてから決定してください"); return; }
+    if (k === 3 && !this.cerReady()) { this.toast(`${this.firstLineName()}を描いて、✓が付いてから決定してください`); return; }
     this.wizOk[k] = { sig: this.wizSig(k) };
     const back = this.wizReview; this.wizReview = false; this.wizGo(back ? 4 : k + 1); if (!back && k + 1 === 3) this.r.fit(this.s);   // (the road is drawn across the country: the whole map, whatever prefecture the seat stage left the view on)
   }
@@ -1293,7 +1294,7 @@ export class App {
     if (k === 0) { const n = Object.keys(s.rangeEdits ?? {}).length, ridge = (s.ridges.ne ? 1 : 0) + (s.ridges.sw ? 1 : 0) + (s.ridgeExtra?.ne.length ?? 0) + (s.ridgeExtra?.sw.length ?? 0), f = s.features; return `富士山${f.fuji.pos || f.fuji.scale !== undefined || f.fuji.height !== undefined ? "変更あり" : "そのまま"}・琵琶湖${f.biwa.pos || f.biwa.scale !== undefined ? "変更あり" : "そのまま"}・山脈${n}件・稜線${ridge}本`; }
     if (k === 1) return START_1800 ? `${this.era86.name}・${STANCE_LABEL86[this.era86.stance]}` : CAND_1945[this.firstEra]?.name ?? "";
     if (k === 2) return `首都${seatPrefName(st.capital)}・副首都${seatPrefName(st.sub)}・皇居${seatPrefName(st.palace)}`;
-    const d = this.cerDraft.kokudo1; return d ? (d.prev.ok ? `国道1号 約${d.prev.lengthKm}km` : "国道1号 要修正") : "まだ描いていません";
+    const d = this.cerDraft.kokudo1; const nm = this.firstLineName(); return d ? (d.prev.ok ? `${nm} 約${d.prev.lengthKm}km` : `${nm} 要修正`) : "まだ描いていません";
   }
   private buildWizard(tb: HTMLElement) {
     const n = this.wizStage, nav = h("div", { class: "grp", id: "wiz-nav" });
@@ -1302,7 +1303,7 @@ export class App {
     if (n === 0) { tb.classList.add("compact"); this.buildTerrainEdit(tb); }
     else if (n === 1 || n === 2) this.buildSetupTabs(tb);
     else if (n === 3) {
-      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, "国道1号を描く: 起点=首都の県庁所在地、終点=副首都"));
+      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, `${this.firstLineName()}を描く: 起点=首都の県庁所在地、終点=副首都${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}`));
       this.buildCerControls(tb, false);
     } else {
       const box = h("div", { id: "wiz-review", class: "wiz-review" });
@@ -1319,7 +1320,7 @@ export class App {
       const g = h("div", { class: "grp" });
       for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const t = ("cer-" + k) as Tool, d = this.cerDraft[k], w2 = this.world; g.append(this.tbtn(this.real ? cerLabel(k, w2 ? homeCity(w2, seatsOf(this.s).capital) : null, w2 ? subCity(w2, seatsOf(this.s).sub) : null) + (d ? (d.prev.ok ? " 済" : " 要修正") : "") : CER_LABEL[k] + (d ? (d.prev.ok ? " 済" : " 要修正") : ""), this.tool === t, () => this.setTool(t), "tool-" + t)); }
       tb.append(g);
-      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const d = this.cerDraft[k], nat = d?.prev as NatPreview | undefined; if (d) tb.append(h("div", { id: "cer-status-" + k, class: "note " + (d.prev.ok ? "okc" : "badc") }, d.prev.ok ? `✓ ${this.real ? "国道1号" : CER_LABEL[k]}: 約${d.prev.lengthKm}km／終点: ${d.prev.endName}${nat?.ferries?.length ? `／フェリー${nat.ferries.length}本` : ""}${nat?.lakes?.length ? `／湖は${nat.lakes.map((l) => (l.kind === "bridge" ? "橋" : "湖上フェリー")).join("・")}で横断` : ""}${nat?.through?.length ? `／経由: ${nat.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}${nat?.spurs?.length ? `／取付路${nat.spurs.length}本` : ""}${nat?.reversed ? "／副首都側から描いた線を向き直しました" : ""}` : `✗ ${d.prev.reasons[0] ?? "経路を作れません"}`)); }
+      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const d = this.cerDraft[k], nat = d?.prev as NatPreview | undefined; if (d) tb.append(h("div", { id: "cer-status-" + k, class: "note " + (d.prev.ok ? "okc" : "badc") }, d.prev.ok ? `✓ ${this.real ? this.firstLineName() : CER_LABEL[k]}: 約${d.prev.lengthKm}km／終点: ${d.prev.endName}${nat?.ferries?.length ? `／フェリー${nat.ferries.length}本` : ""}${nat?.lakes?.length ? `／湖は${nat.lakes.map((l) => (l.kind === "bridge" ? "橋" : "湖上フェリー")).join("・")}で横断` : ""}${nat?.through?.length ? `／経由: ${nat.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}${nat?.spurs?.length ? `／取付路${nat.spurs.length}本` : ""}${nat?.reversed ? "／副首都側から描いた線を向き直しました" : ""}` : `✗ ${d.prev.reasons[0] ?? "経路を作れません"}`)); }
       const ak = this.tool === "cer-kokudo1" ? "kokudo1" : this.tool === "cer-fudo1" ? "fudo1" : null;
       // one compact row: [stroke count] undo / redo / restart / go -- the panel must stay short, or it covers the map being drawn on
       const dd = ak ? this.cerDraft[ak] : undefined, row = h("div", { class: "grp", id: "cer-controls" });
@@ -1361,14 +1362,14 @@ export class App {
     tb.append(sp);
     if (this.sim.e2200?.state === "road0") {   // Stage 22: 国道0号 -- drawn like 国道1号, either way round; opened by its own ceremony
       const d0 = this.cerDraft.kokudo0, nat0 = d0?.prev as NatPreview | undefined, g0 = h("div", { class: "grp", id: "road0-row" });
-      g0.append(this.tbtn(`${this.road0Name()}を描く` + (d0 ? (d0.prev.ok ? " 済" : " 要修正") : ""), this.tool === "cer-kokudo0", () => this.setTool("cer-kokudo0"), "tool-cer-kokudo0"), h("button", { id: "road0-skip", type: "button", onclick: () => this.rwSkipRoad() }, "国道0号はつくらない"));
+      g0.append(this.tbtn(`${this.road0Name()}を描く` + (d0 ? (d0.prev.ok ? " 済" : " 要修正") : ""), this.tool === "cer-kokudo0", () => this.setTool("cer-kokudo0"), "tool-cer-kokudo0"), h("button", { id: "road0-skip", type: "button", onclick: () => this.rwSkipRoad() }, `${this.road0Name()}はつくらない`));
       if (this.sim.special41) {   // Stage 41 #8: the next special route, or an extension of one that exists
         const have = specialRoutes(this.sim), gate = canBuildNext(this.sim), row = h("div", { class: "grp", id: "sp-row" });
-        row.append(this.tbtn(`新規: ${gate.sym ? specialFullName(gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
-        for (const sym of SPECIAL_SYMS) if (have[sym]?.active) row.append(this.tbtn(`延長: ${specialOfficialOf(sym)}`, this.spMode === "extend" && this.spSym === sym, () => this.setSpMode("extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym)));
+        row.append(this.tbtn(`新規: ${gate.sym ? specialFullNameFor(this.sim, gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
+        for (const sym of SPECIAL_SYMS) if (have[sym]?.active) row.append(this.tbtn(`延長: ${specialOfficialFor(this.sim, sym)}`, this.spMode === "extend" && this.spSym === sym, () => this.setSpMode("extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym)));
         tb.append(row); tb.append(h("div", { class: "note", id: "sp-help" }, this.spMode === "extend" ? "延長: 路線の端(または路線上)から描き始めます。路線に戻ると環状になります。枝分かれは一筆書きにできないため作れません。" : gate.ok ? "新規: 首都から副首都へ描きます。寄り道は描いたとおりに通ります。首都へ戻るように描くと環状になります。" : `新規は作れません: ${gate.reason}`));
       }
-      if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, "遷都 3/4  国道0号"), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));   // (the review sheet has its own 戻る / 確定)
+      if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, `遷都 3/4  ${specialLineWord(this.sim)}`), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));   // (the review sheet has its own 戻る / 確定)
       if (d0) g0.append(h("button", { id: "road0-undo", type: "button", disabled: !d0.past.length, onclick: () => this.cerUndo("kokudo0") }, "↶"), h("button", { id: "road0-restart", type: "button", onclick: () => this.cerRestart("kokudo0") }, "描き直す"));
       tb.append(g0); if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}${nat0?.through?.length ? `／経由: ${nat0.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}(既存の道・旧道・廃道を優先して転用)` : `✗ ${d0.prev.reasons[0] ?? "経路を作れません"}`));
     }

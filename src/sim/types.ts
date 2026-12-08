@@ -34,7 +34,7 @@ export type NodeKind = "city" | "junction" | "pass" | "end" | "village";
 export interface SimNode { id: string; kind: NodeKind; cell: number; pos: Vec; cityId?: string; name?: string }
 
 /** A physical road section between two nodes. Carries only physical state: no route number, no grade. */
-export interface SimEdge { /** Stage 40 (#66 B): the grade of the ships on a ferry edge (0 sail, 1 steam, 2 steel); set yearly in 1800 games. Absent = 0 */ shipGrade?: number;
+export interface SimEdge { /** Stage 45: a horse-drawn section of a rail-first game before the locomotive (track45.ts): 0 stone guideway, 1 iron rails. Absent = an ordinary railway (or a road) */ horse45?: 0 | 1; /** Stage 40 (#66 B): the grade of the ships on a ferry edge (0 sail, 1 steam, 2 steel); set yearly in 1800 games. Absent = 0 */ shipGrade?: number;
   id: string; a: string; b: string; cells: number[]; lengthKm: number;
   surface: Surface; quality: number; weathering: number; built: number; // built 0..1
   open: boolean;      // in service (state === "open"); kept for older code paths and saves
@@ -143,6 +143,10 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  s45?: true;                 // Stage 45: the rail planner scales with a rail-first policy (planning.ts), new 1800 games only
+  jnr45?: true;
+  track45?: 0 | 1 | 2;        // Stage 45: the track stage of a rail-first game last applied (track45.ts): 0 stone guideway, 1 iron rails (both horse-drawn), 2 locomotive
+               // Stage 45: the game was STARTED rail-first: its special lines are 国鉄 railways (国鉄○号線), fixed for the game whatever the policy later becomes
   s44?: true;                 // Stage 44: special-route crossings up to 1.5x the era's facility length, the road-priority deep-sea rule from 2500, international links (intl44.ts)
   intl44?: Intl44State;       // Stage 44: the international fixed links (roads / railways leaving the map) and their history
   s43?: true;                 // Stage 43: a game made with the Stage 43 transport rules (islandlink37 / crossing / planning / hubs)

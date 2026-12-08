@@ -103,6 +103,16 @@ export const shownSymbol = (sym: string) => (glyphOk(sym) ? sym : readingOf(sym)
 export const specialOfficial = (sym: string) => `${shownSymbol(sym)}号`;
 /** The detailed name: symbol, reading and 号 -- e.g. 「ᚠ号(フェ)」. */
 export const specialFullName = (sym: string) => `${sym === "1" || sym === "0" ? `国道${sym}` : sym}号(${readingOf(sym)})`;
+/** Stage 45 (5): the kind of special line a game builds, by its START policy (a game started rail-first: 国鉄特殊線, railways of the national railway; any other: 国道特殊線). Never changes in a game. */
+export const specialMode = (sim: Pick<SimState, "jnr45"> | null | undefined): "road" | "rail" => (sim?.jnr45 ? "rail" : "road");
+export const specialLineWord = (sim: Pick<SimState, "jnr45"> | null | undefined) => (sim?.jnr45 ? "国鉄特殊線" : "国道特殊線");
+export const isJnrSpecial = (r: Pick<SimRoute, "special" | "grade">) => !!r.special && r.grade === "jnr";
+/** 国鉄A号線 (the symbol, or its reading when the phone cannot draw it) / 国鉄A号線(エー). */
+export const jnrOfficial = (sym: string) => `国鉄${shownSymbol(sym)}号線`;
+export const jnrFullName = (sym: string) => `国鉄${sym}号線(${readingOf(sym)})`;
+/** The name of a special symbol in this game: 国鉄A号線(エー) in a rail-first game, else A号(エー) / 国道1号(イチ). */
+export const specialFullNameFor = (sim: Pick<SimState, "jnr45"> | null | undefined, sym: string) => (sim?.jnr45 ? jnrFullName(sym) : specialFullName(sym));
+export const specialOfficialFor = (sim: Pick<SimState, "jnr45"> | null | undefined, sym: string) => (sim?.jnr45 ? jnrOfficial(sym) : sym === "1" || sym === "0" ? `国道${sym}号` : specialOfficial(sym));
 
 /** The route that carries a symbol, if one was ever made (an abolished one still holds it: a symbol is not reused). */
 export function specialRoutes(sim: SimState): Record<string, SimRoute> {
@@ -110,7 +120,8 @@ export function specialRoutes(sim: SimState): Record<string, SimRoute> {
   for (const r of Object.values(sim.routes)) {
     if (r.id.startsWith("r.__")) continue;
     if (r.special && isSpecialSym(r.special)) { out[r.special] = r; continue; }
-    if (r.grade === "national" && r.scope === "JP" && !r.gen && (r.number === 1 || r.number === 0)) { const k = String(r.number); if (!out[k]) out[k] = r; }
+    if (!sim.jnr45 && r.grade === "national" && r.scope === "JP" && !r.gen && (r.number === 1 || r.number === 0)) {   // (Stage 45: a rail-first game's 国鉄1号線 / 0号線 carry their symbol; an ordinary 国道1号 there is not a special line)
+       const k = String(r.number); if (!out[k]) out[k] = r; }
   }
   return out;
 }
@@ -184,7 +195,7 @@ export function extendSpecial(sim: SimState, sym: string, newEdgeIds: string[], 
   const c = canExtend(sim, sym, newEdgeIds); if (!c.ok) return c; const r = specialRoutes(sim)[sym]!;
   const order = eulerOrder([...r.edges.map((x) => x.edgeId), ...newEdgeIds].map((id) => sim.edges[id]).filter((e): e is SimEdge => !!e), sim.edges[r.edges[0]?.edgeId]?.a); if (!order) return { ok: false, reason: "一筆書きの順に並べられません" };
   r.edges.splice(0, r.edges.length, ...order);   // the sections are kept as ONE walk over the whole line (each section once), which is what a route is everywhere else in the game
-  r.history.push({ month, grade: r.grade, number: r.number, text: `${specialFullName(sym)}を${newEdgeIds.length}区間延長`, scope: r.scope });
+  r.history.push({ month, grade: r.grade, number: r.number, text: `${specialFullNameFor(sim, sym)}を${newEdgeIds.length}区間延長`, scope: r.scope });
   return { ok: true, reason: "" };
 }
 

@@ -9,7 +9,10 @@ import { techAt } from "./tech";
 import { DEFAULT_SUB, prefOfSeat } from "../core/seat";
 import { ERA, eraLabel, modeOf, type SimState } from "./types";
 import { ERAS, eraKeyOf } from "./eras";
-import { canBuildNext, specialFullName, specialOfficial } from "./special41";
+import { canBuildNext, specialFullNameFor, specialMode, specialOfficialFor } from "./special41";
+import { designateSpecial, specialLay } from "./special45";
+import { reviewTrack45 } from "./jnr45";
+import { FICTION45, TRACK45 } from "./track45";
 import { cellDistKm, mountainCost, pathfind, type World } from "./world";
 
 export type CerKind = "kokudo1" | "fudo1" | "kokudo0";
@@ -243,24 +246,25 @@ export function performNational(sim: SimState, w: World, prev: NatPreview, o: { 
   const chain: { edgeId: string; dir: 1 | -1 }[] = [];
   // Stage 9: while it is being laid, the chain is registered as a placeholder route so that any edge split later (the line may pass a place twice) is rewritten in it too
   const TMP = "r.__national"; sim.routes[TMP] = { id: TMP, edges: chain, active: false, oldEdges: [] } as unknown as SimState["routes"][string];
+  const M = specialMode(sim), NM = sim.jnr45 ? "国鉄1号線" : "国道1号";   // Stage 45 (5): a rail-first game opens its first special line as a railway (the horse-drawn stone guideway of 1800)
   // Stage 9: the ends of every crossing are made real nodes first, so no edge laid into the chain below is split afterwards
-  { const idx = buildIndex(sim, "road"); for (const s of prev.segments) if (s.ferry || s.lake) for (const k of s.cells) nodeSplitAt(sim, w, idx, k); }
+  { const idx = buildIndex(sim, M); for (const s of prev.segments) if (s.ferry || s.lake) for (const k of s.cells) nodeSplitAt(sim, w, idx, k); }
   for (const s of prev.segments) {
     if (s.lake) {   // Stage 8: a lake crossing of 国道1号 -- a lake ferry, or a bridge where 1950's technology could span the water
       const [a, b] = s.cells, A = { cell: a, pos: w.cellPos(a) }, B = { cell: b, pos: w.cellPos(b) }, na = nearTown(w, a), nb = nearTown(w, b);
-      const e = s.lake === "bridge" ? makeLakeBridgeAt(sim, w, A, B, `bridge:${na}〜${nb}湖上大橋`, "国道1号が湖を渡るため、開通の儀で橋を架けた")
-        : makeFerryAt(sim, w, A, B, "road", "国道1号が湖を渡るため、開通の儀で湖上航路を設けた", `ferry:${LAKE_TAG}${na}〜${nb}湖上フェリー(国道1号)`);
+      const e = s.lake === "bridge" ? makeLakeBridgeAt(sim, w, A, B, `bridge:${na}〜${nb}湖上大橋`, `${NM}が湖を渡るため、開通の儀で橋を架けた`, M)
+        : makeFerryAt(sim, w, A, B, M, `${NM}が湖を渡るため、開通の儀で湖上航路を設けた`, `ferry:${LAKE_TAG}${na}〜${nb}湖上フェリー(${NM})`);
       const nid = Object.values(sim.nodes).find((n) => n.cell === a)?.id; chain.push({ edgeId: e.id, dir: e.a === nid ? 1 : -1 }); continue;
     }
     if (s.ferry && s.port) {   // Stage 9: the crossing the player drew, between the shores where they drew it
-      const [a, b] = s.cells, na = nearTown(w, a), nb = nearTown(w, b), e = makeFerryAt(sim, w, { cell: a, pos: w.cellPos(a) }, { cell: b, pos: w.cellPos(b) }, "road", "国道1号を描かれた経路のとおり結ぶため、開通の儀で航路を設けた", `ferry:${na}〜${nb === na ? `${nb}対岸` : nb}フェリー(国道1号)`);
+      const [a, b] = s.cells, na = nearTown(w, a), nb = nearTown(w, b), e = makeFerryAt(sim, w, { cell: a, pos: w.cellPos(a) }, { cell: b, pos: w.cellPos(b) }, M, `${NM}を描かれた経路のとおり結ぶため、開通の儀で航路を設けた`, `ferry:${na}〜${nb === na ? `${nb}対岸` : nb}${M === "rail" ? "鉄道連絡船" : "フェリー"}(${NM})`);
       const nid = Object.values(sim.nodes).find((n) => n.cell === a)?.id; chain.push({ edgeId: e.id, dir: e.a === nid ? 1 : -1 }); continue;
     }
     if (s.ferry) {
       const ca = w.cityByCell.get(s.cells[0]), cb = w.cityByCell.get(s.cells[1]); if (!ca || !cb) { delete sim.routes[TMP]; return false; }
-      const e = findFerry(sim, w, ca, cb, "road") ?? makeFerry(sim, w, ca, cb, "road", "国道1号を結ぶため、開通の儀で航路を設けた");
+      const e = findFerry(sim, w, ca, cb, M) ?? makeFerry(sim, w, ca, cb, M, `${NM}を結ぶため、開通の儀で航路を設けた`);
       const na = Object.values(sim.nodes).find((n) => n.cell === ca.cell)?.id; chain.push({ edgeId: e.id, dir: e.a === na ? 1 : -1 });
-    } else { const l = layPath(sim, w, s.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 55, built: 1, month: 0 }); chain.push(...l.chain); }
+    } else { const l = layPath(sim, w, s.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 55, built: 1, month: 0, ...specialLay(sim) }); chain.push(...l.chain); }
   }
   delete sim.routes[TMP];
   // Stage 21: the access roads (ordinary roads, not part of 国道1号); a city already standing on an open road needs none
@@ -268,11 +272,12 @@ export function performNational(sim: SimState, w: World, prev: NatPreview, o: { 
     const c = w.cityById.get(sp.city); if (!c) continue;
     if (Object.values(sim.edges).some((e) => e.state === "open" && modeOf(e) === "road" && !e.facility && e.cells.includes(c.cell))) continue;
     layPath(sim, w, sp.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: 0 });
-    ev(sim, "ceremony", `${c.name}へ取付路(約${sp.km}km)を設けた`, "国道1号が県庁所在地の近くを通るため", {});
+    ev(sim, "ceremony", `${c.name}へ取付路(約${sp.km}km)を設けた`, `${NM}が県庁所在地の近くを通るため`, {});
   }
-  const r = designate(sim, chain, "national", "JP", `${prev.from.replace(/市$/, "")}〜${prev.to.replace(/市$/, "")}`, "開通の儀", false, 1); if (!r) return false;
+  const r = sim.jnr45 ? designateSpecial(sim, chain, "1", `${prev.from.replace(/市$/, "")}〜${prev.to.replace(/市$/, "")}`, "開通の儀") : designate(sim, chain, "national", "JP", `${prev.from.replace(/市$/, "")}〜${prev.to.replace(/市$/, "")}`, "開通の儀", false, 1); if (!r) return false;
   const lk = prev.lakes ?? [];
   ev(sim, "ceremony", `${routeOfficial(r)}が象徴の道として開通${prev.ferries.length ? `(海をまたぐ区間はフェリー${prev.ferries.length}本)` : ""}${lk.length ? `(湖は${lk.map((l) => (l.kind === "bridge" ? `${l.from}〜${l.to}の橋` : `${l.from}〜${l.to}の湖上フェリー`)).join("・")}で渡る)` : ""}`, "開通の儀", { route: r.id });
+  if (sim.jnr45) { reviewTrack45(sim, sim.startYear); ev(sim, "ceremony", `${routeOfficial(r)}は${TRACK45[0].label}として開業(${FICTION45})`, TRACK45[0].note, { route: r.id }); }
   sim.ceremonyDone = true; return true;
 }
 
@@ -286,35 +291,36 @@ export function performRoad0(sim: SimState, w: World, prev: NatPreview): { route
   const gate = sim.special41 ? canBuildNext(sim) : null; if (gate && !gate.ok) return null;   // Stage 41 #8: the previous special route must be complete (the app shows gate.reason before it comes to this)
   const before = new Set(Object.keys(sim.edges)), chain: { edgeId: string; dir: 1 | -1 }[] = [];
   const TMP = "r.__national0"; sim.routes[TMP] = { id: TMP, edges: chain, active: false, oldEdges: [] } as unknown as SimState["routes"][string];
-  { const idx = buildIndex(sim, "road"); for (const s of prev.segments) if (s.ferry || s.lake) for (const k of s.cells) nodeSplitAt(sim, w, idx, k); }
+  const M = specialMode(sim), NM = gate?.sym ? specialFullNameFor(sim, gate.sym) : "国道0号";   // Stage 45 (5): a rail-first game lays it as a railway
+  { const idx = buildIndex(sim, M); for (const s of prev.segments) if (s.ferry || s.lake) for (const k of s.cells) nodeSplitAt(sim, w, idx, k); }
   for (const s of prev.segments) {
     if ((s.ferry || s.lake) && sim.s44) {   // Stage 44 (9): a drawn special route crosses water with a bridge / tunnel up to 1.5x the era's single facility instead of a ferry
       const [a, b] = s.cells, x = specialCross(sim, w, a, b);
       if (x && (a === x.a || pathfind(w, a, x.a, { margin: 18 })) && (b === x.b || pathfind(w, x.b, b, { margin: 18 }))) {   // (both shore approaches exist before anything is built)
-        chain.push(...(layRun(sim, w, [a, x.a]) ?? [])); chain.push(openSpecialCross(sim, w, x, gate?.sym ? specialFullName(gate.sym) : "国道0号")); chain.push(...(layRun(sim, w, [x.b, b]) ?? [])); continue; }
+        chain.push(...(layRun(sim, w, [a, x.a]) ?? [])); chain.push(openSpecialCross(sim, w, x, NM)); chain.push(...(layRun(sim, w, [x.b, b]) ?? [])); continue; }
     }
     if (s.ferry || s.lake) {
       const [a, b] = s.cells, ca = w.cityByCell.get(a), cb = w.cityByCell.get(b);
-      const e = ca && cb ? findFerry(sim, w, ca, cb, "road") ?? makeFerry(sim, w, ca, cb, "road", "国道0号を結ぶため航路を設けた") : makeFerryAt(sim, w, { cell: a, pos: w.cellPos(a) }, { cell: b, pos: w.cellPos(b) }, "road", "国道0号を結ぶため航路を設けた", `ferry:${nearTown(w, a)}〜${nearTown(w, b)}フェリー(国道0号)`);
+      const e = ca && cb ? findFerry(sim, w, ca, cb, M) ?? makeFerry(sim, w, ca, cb, M, `${NM}を結ぶため航路を設けた`) : makeFerryAt(sim, w, { cell: a, pos: w.cellPos(a) }, { cell: b, pos: w.cellPos(b) }, M, `${NM}を結ぶため航路を設けた`, `ferry:${nearTown(w, a)}〜${nearTown(w, b)}${M === "rail" ? "鉄道連絡船" : "フェリー"}(${NM})`);
       const nid = Object.values(sim.nodes).find((n) => n.cell === a)?.id; chain.push({ edgeId: e.id, dir: e.a === nid ? 1 : -1 }); continue;
     }
-    const l = layPath(sim, w, s.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month }); chain.push(...l.chain);
+    const l = layPath(sim, w, s.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month, ...specialLay(sim) }); chain.push(...l.chain);
   }
   delete sim.routes[TMP];
   let reusedKm = 0, restoredKm = 0, newKm = 0;
   for (const ref of chain) {
     const e = sim.edges[ref.edgeId]; if (!e || e.facility === "ferry") continue;
     if (!before.has(e.id)) { newKm += e.lengthKm; continue; }
-    if (e.state !== "open" || e.built < 1) { e.built = 1; e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", "国道0号に転用するため復旧(廃道・旧道の復活)"); restoredKm += e.lengthKm; }
+    if (e.state !== "open" || e.built < 1) { e.built = 1; e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", `${NM}に転用するため復旧(${M === "rail" ? "廃線・休止線の復活" : "廃道・旧道の復活"})`); restoredKm += e.lengthKm; }
     else reusedKm += e.lengthKm;
   }
   let spurs = 0;
   for (const sp of prev.spurs ?? []) { const c = w.cityById.get(sp.city); if (!c || Object.values(sim.edges).some((e) => e.state === "open" && modeOf(e) === "road" && !e.facility && e.cells.includes(c.cell))) continue; layPath(sim, w, sp.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month }); spurs++; }
   const costBu = Math.round((newKm * ROAD0_NEW_BU + restoredKm * ROAD0_RESTORE_BU) * 100) / 100;
-  if (gate?.sym && gate.sym !== "0" && gate.sym !== "1") {   // Stage 41 #8: a later special route (A 元 始 ...): a route of its own by symbol, not a numbered one
-    const sp = designate(sim, chain, "national", "JP", `${prev.from.replace(/市$/, "")}〜${prev.to.replace(/市$/, "")}`, `遷都後の開通の儀(${specialFullName(gate.sym)})`, false, 0); if (!sp) return null;
-    sp.special = gate.sym; sp.gen = sim.startYear + Math.floor(sim.month / 12); sp.name = specialFullName(gate.sym);
-    ev(sim, "ceremony", `${specialOfficial(gate.sym)}が開通(既存道路の転用${Math.round(reusedKm)}km・廃道/旧道の復旧${Math.round(restoredKm)}km・新設${Math.round(newKm)}km)`, `特殊路線(${specialFullName(gate.sym)})。新首都(${prev.from})と新副首都(${prev.to})を通る。工事費相当${Math.round((newKm * ROAD0_NEW_BU + restoredKm * ROAD0_RESTORE_BU) * 100) / 100}`, { route: sp.id });
+  if (gate?.sym && (sim.jnr45 || (gate.sym !== "0" && gate.sym !== "1"))) {   // Stage 41 #8: a later special route (A 元 始 ...): a route of its own by symbol, not a numbered one (Stage 45: every 国鉄特殊線, 0 included)
+    const sp = designateSpecial(sim, chain, gate.sym, `${prev.from.replace(/市$/, "")}〜${prev.to.replace(/市$/, "")}`, `遷都後の開通の儀(${specialFullNameFor(sim, gate.sym)})`); if (!sp) return null;
+    reviewTrack45(sim, sim.startYear + Math.floor(sim.month / 12));
+    ev(sim, "ceremony", `${specialOfficialFor(sim, gate.sym)}が開通(既存${M === "rail" ? "線路" : "道路"}の転用${Math.round(reusedKm)}km・廃道/旧道の復旧${Math.round(restoredKm)}km・新設${Math.round(newKm)}km)`, `特殊路線(${specialFullNameFor(sim, gate.sym)})。新首都(${prev.from})と新副首都(${prev.to})を通る。工事費相当${Math.round((newKm * ROAD0_NEW_BU + restoredKm * ROAD0_RESTORE_BU) * 100) / 100}`, { route: sp.id });
     return { routeId: sp.id, reusedKm: Math.round(reusedKm), restoredKm: Math.round(restoredKm), newKm: Math.round(newKm), costBu: Math.round((newKm * ROAD0_NEW_BU + restoredKm * ROAD0_RESTORE_BU) * 100) / 100, spurs };
   }
   const later = !gate && Object.values(sim.routes).some((q) => q.grade === "national" && q.scope === "JP" && q.number === 0);   // Stage 25: a second (third ...) 国道0号 is a route of its own, named by its year; the first one is never touched

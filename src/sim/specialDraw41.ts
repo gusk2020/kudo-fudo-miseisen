@@ -8,7 +8,9 @@
 import type { Vec } from "../core/types";
 import { lineDist, nearestLandCell, performRoad0, resampleT, type NatPreview } from "./ceremony";
 import { buildIndex, layPath, setEdgeState } from "./network";
-import { canBuildNext, canExtend, extendSpecial, routeCells, routeStroke, seatsPass, specialFullName, specialRoutes } from "./special41";
+import { canBuildNext, canExtend, extendSpecial, routeCells, routeStroke, seatsPass, specialFullNameFor, specialMode, specialRoutes } from "./special41";
+import { specialLay } from "./special45";
+import { reviewTrack45 } from "./jnr45";
 import type { SimEdge, SimState } from "./types";
 import { cellDistKm, pathfind, type World } from "./world";
 import { crossRuns, layRun, openSpecialCross, type SpecialCross } from "./special44";
@@ -31,7 +33,7 @@ export function previewExtension(sim: SimState, w: World, sym: string, drawn: Ve
   const nearestOf = (p: Vec, cs: number[]) => { let bk = -1, bd = Infinity; for (const k of cs) { const d = km(w.cellPos(k), p); if (d < bd) { bd = d; bk = k; } } return { k: bk, d: bd }; };
   // the start: an end of the route when one is near, else the nearest place on it
   const e0 = nearestOf(drawn[0], ends), a0 = nearestOf(drawn[0], rc), start = e0.k >= 0 && e0.d <= R ? e0 : a0;
-  if (start.k < 0 || start.d > R) return bad(sym, `${specialFullName(sym)}の近くから描き始めてください(路線から${Math.round(R)}km以内)`);
+  if (start.k < 0 || start.d > R) return bad(sym, `${specialFullNameFor(sim, sym)}の近くから描き始めてください(路線から${Math.round(R)}km以内)`);
   // Stage 44 (9): a line that leaves this land (a peninsula's tip, an island) crosses the water with one bridge or tunnel per gap, up to 1.5x the era's single facility
   if (sim.s44) {
     const cr = crossRuns(sim, w, drawn.slice(1), start.k); if ("reason" in cr) return bad(sym, cr.reason);
@@ -48,7 +50,7 @@ export function previewExtension(sim: SimState, w: World, sym: string, drawn: Ve
   const endK = back ? back.k : nearestLandCell(w, last, (k) => w.lm[k] === w.lm[start.k]);
   if (endK < 0 || (!back && km(w.cellPos(endK), last) > 40)) return bad(sym, "終点が同じ陸地にありません(延長は海を渡れません。同じ島の中で描いてください)");
   if (endK === start.k) return bad(sym, "始点と終点が同じ場所です");
-  const bias = (k: number) => 1 + Math.pow(lineDist(w.cellPos(k), drawn) / 25, 2), roadCells = buildIndex(sim, "road").roadCells;
+  const bias = (k: number) => 1 + Math.pow(lineDist(w.cellPos(k), drawn) / 25, 2), roadCells = buildIndex(sim, specialMode(sim)).roadCells;
   const vias = resampleT(drawn, 35).slice(1, -1).map((v) => nearestLandCell(w, v.p, (k) => w.lm[k] === w.lm[start.k])).filter((k) => k >= 0);
   let cur = start.k; const cells: number[] = [cur];
   for (const to of [...vias, endK]) { if (to === cur) continue; const seg = pathfind(w, cur, to, { bias, margin: 18, roadCells }); if (!seg) return bad(sym, "経路を作れません(山・海・湖で分断されています。描き直してください)"); for (const k of seg) if (cells[cells.length - 1] !== k) cells.push(k); cur = to; }
@@ -63,13 +65,14 @@ function apply(sim: SimState, w: World, prev: ExtPreview): ExtResult {
   const no = (reason: string): ExtResult => ({ ok: false, reason, newKm: 0, reusedKm: 0, sections: 0, loop: false });
   const r = specialRoutes(sim)[prev.sym]; if (!r || !prev.ok) return no("延長できません");
   const before = new Set(Object.keys(sim.edges)); let l: { chain: { edgeId: string; dir: 1 | -1 }[] };
-  if (prev.runs && prev.cross) { const chain: { edgeId: string; dir: 1 | -1 }[] = []; for (let i = 0; i < prev.runs.length; i++) { const c = layRun(sim, w, prev.runs[i]); if (!c) return no("経路を作れません(山・海・湖で分断されています。描き直してください)"); chain.push(...c); if (prev.cross[i]) chain.push(openSpecialCross(sim, w, prev.cross[i], `${specialFullName(prev.sym)}の延長`)); } l = { chain }; }   // Stage 44 (9)
-  else l = layPath(sim, w, prev.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month });
+  if (prev.runs && prev.cross) { const chain: { edgeId: string; dir: 1 | -1 }[] = []; for (let i = 0; i < prev.runs.length; i++) { const c = layRun(sim, w, prev.runs[i]); if (!c) return no("経路を作れません(山・海・湖で分断されています。描き直してください)"); chain.push(...c); if (prev.cross[i]) chain.push(openSpecialCross(sim, w, prev.cross[i], `${specialFullNameFor(sim, prev.sym)}の延長`)); } l = { chain }; }   // Stage 44 (9)
+  else l = layPath(sim, w, prev.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month, ...specialLay(sim) });   // (Stage 45: a 国鉄特殊線 is extended as a railway)
   const have = new Set(r.edges.map((x) => x.edgeId)), add = [...new Set(l.chain.map((x) => x.edgeId))].filter((id) => !have.has(id));   // (where the drawn line runs along the route itself, nothing is added twice)
   if (!add.length) return no("延長する区間がありません(すでに路線の上です)");
   const c = canExtend(sim, prev.sym, add); if (!c.ok) return no(c.reason);
-  let newKm = 0, reusedKm = 0; for (const id of add) { const e: SimEdge = sim.edges[id]; if (!before.has(id)) { newKm += e.lengthKm; continue; } if (e.state !== "open" || e.built < 1) { e.built = 1; e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", `${specialFullName(prev.sym)}の延長に転用するため復旧`); } reusedKm += e.lengthKm; }
+  let newKm = 0, reusedKm = 0; for (const id of add) { const e: SimEdge = sim.edges[id]; if (!before.has(id)) { newKm += e.lengthKm; continue; } if (e.state !== "open" || e.built < 1) { e.built = 1; e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", `${specialFullNameFor(sim, prev.sym)}の延長に転用するため復旧`); } reusedKm += e.lengthKm; }
   const x = extendSpecial(sim, prev.sym, add); if (!x.ok) return no(x.reason);
+  reviewTrack45(sim, sim.startYear + Math.floor(sim.month / 12));
   return { ok: true, reason: "", newKm: Math.round(newKm), reusedKm: Math.round(reusedKm), sections: add.length, loop: routeStroke(sim, r).odd === 0 };
 }
 const copyOf = (sim: SimState): SimState => JSON.parse(JSON.stringify(sim)) as SimState;

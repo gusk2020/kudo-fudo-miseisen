@@ -36,6 +36,18 @@ export function s43Metrics(sim: SimState, w: World) {
     ferries: Object.values(sim.edges).filter((e) => e.facility === "ferry" && live(e)).length,
     airTrunk: open.filter((r) => r.mode === "air" && !r.intl && airTier(r) === "trunk").length, airLocal: open.filter((r) => r.mode === "air" && !r.intl && airTier(r) === "local").length, airLocalOpened: open.filter((r) => r.local).length,
     seaTrunk: Object.values(sim.edges).filter((e) => e.facility === "ferry" && live(e) && seaTier(e) === "trunk").length,
+    ...railMetrics45(sim, w),
     northK: { 札幌県: north("HK-SAP"), 函館県: north("HK-HAK"), 根室県: north("HK-NEM"), 樺太県: north("KRF") }, popM: Math.round(pop / 1e5) / 10,
   };
+}
+
+/** Stage 45: the railway itself -- passenger-km / freight shares on land (the year's stats), km being built, km closed or abandoned, how much of the population lives within 15 km of an open station node, rail projects opened / given up so far. */
+export function railMetrics45(sim: SimState, w: World) {
+  const st = sim.stats[sim.stats.length - 1]; let buildingKm = 0, closedKm = 0; const nodes: [number, number][] = [], seen = new Set<string>();
+  for (const e of Object.values(sim.edges)) { if (modeOf(e) !== "rail" || e.facility === "ferry") continue; if (e.built < 1) buildingKm += e.lengthKm; else if (e.state === "closed" || e.state === "lost") closedKm += e.lengthKm; else if (e.state === "open") for (const id of [e.a, e.b]) if (!seen.has(id)) { seen.add(id); const n = sim.nodes[id]; if (n) nodes.push(n.pos as [number, number]); } }
+  let pop = 0, near = 0; for (const c of w.cities) { const p = sim.cities[c.id]?.pop ?? 0; if (!p) continue; pop += p; if (nodes.some((q) => Math.hypot(q[0] - c.pos[0], q[1] - c.pos[1]) <= 15)) near += p; }
+  const rp = Object.values(sim.projects).filter((p) => modeOf(p) === "rail" && p.kind === "new");
+  const jnrSp = Object.values(sim.routes).filter((r) => r.special && r.grade === "jnr").length;
+  return { paxRail: st?.paxRail !== undefined ? Math.round(st.paxRail * 1000) / 10 : null, frRail: st?.frRail !== undefined ? Math.round(st.frRail * 1000) / 10 : null, railBuildingKm: Math.round(buildingKm), railClosedKm: Math.round(closedKm),
+    railPopShare: pop ? Math.round((near / pop) * 1000) / 10 : null, railNewOpened: rp.filter((p) => p.status === "open").length, railNewAll: rp.length, jnrSpecial: jnrSp, jnr45: !!sim.jnr45 };
 }
