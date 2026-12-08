@@ -44,7 +44,14 @@ Measured (`tests/unit/intlLabel45.probe.test.ts`, 12 names, three zooms): labels
 
 Rail km about **doubles** (2338: 4,946 → 9,985), the rail share of passengers is 3–13× the other worlds', and road km is about the same as in the other worlds (no cosmetic reduction). The four other stances are **identical** to before (the rules only act under 鉄道重視). Metric note: road km here is open road edges at every class, one count per edge; the 65,820 km the player saw in 2338 is a different count (a different game and the on-screen statistics), so the two are not comparable figure for figure — the ratio is what changed.
 
-**Still true, worth knowing:** after 2200 rail km declines slowly (closures of lightly used branches, 7,084 km closed by 2500 against 893 km under construction); it stays about 1.6× the other worlds. Runs to 4000: see "Long runs" below.
+**Still true, worth knowing:** after 2200 rail km declines slowly (closures of lightly used branches, 7,084 km closed by 2500 against 893 km under construction); it stays about 1.6× the other worlds. Long runs (same seed, stance held):
+
+| world | 2500 | 3000 | 3500 | 4000 |
+| --- | --- | --- | --- | --- |
+| 鉄道重視: rail km / pax share / pop. near rail | 8,872 / 72% / 99% | 10,487 / 83% / 100% | 10,177 / 76% / 100% | 9,971 / 84% / 99% |
+| 均衡: rail km / pax share / pop. near rail | 5,494 / 21% / 84% | 5,686 / 21% / 83% | 6,203 / 18% / 98% | 6,273 / 41% / 42% |
+
+Road km stays 17,700–19,600 in both. The rail-first advantage holds to 4000 (about 1.6× the rail km, 2–4× the passenger share).
 
 ## 5. 国鉄特殊号線 in a rail-first game
 In a game whose first policy is 鉄道重視 (`jnr45`) the 1800 ceremony line is **国鉄1号線**, and every later special line (0, A … the 60 symbols) is **国鉄○号線** (`grade "jnr"`, operator 国鉄, every section a railway). Branch, extension, loop, one-stroke drawing, the ×1.5 bridge/tunnel rule, the ceremony, the ledger (`鉄道 ／ 国鉄○号線(読み)`, its track stage) and the history all work for them. A later policy change never converts them. Any other first policy keeps 国道1号 / 国道特殊線 exactly as before.
