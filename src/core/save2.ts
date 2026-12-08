@@ -95,6 +95,7 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
     if (!(okId(raw.wid) && okId(raw.tl))) { delete raw.wid; delete raw.tl; delete raw.anc; }
     else if (raw.anc !== undefined && !(Array.isArray(raw.anc) && raw.anc.length <= 12 && raw.anc.every((a: any) => isRec(a) && okId(a.tl) && Number.isInteger(a.y)))) delete raw.anc; }
   if (raw.cp !== undefined && !(isRec(raw.cp) && Number.isInteger(raw.cp.y50) && Number.isInteger(raw.cp.reloc))) delete raw.cp;   // Stage 26
+  else if (raw.cp !== undefined && raw.cp.kg !== undefined && !Number.isInteger(raw.cp.kg)) delete raw.cp.kg;   // Stage 45
   { const okEv = (e: any) => isRec(e) && Number.isInteger(e.year) && ["pending", "road0", "done"].includes(e.state);   // Stage 25: the earlier relocation events must be whole, each one done
     if (raw.e2200hist !== undefined && !(Array.isArray(raw.e2200hist) && raw.e2200hist.length < 60 && raw.e2200hist.every((e: any) => okEv(e) && e.state === "done"))) delete raw.e2200hist;
     if (isRec(raw.kaigen) && raw.kaigen.reloc !== undefined) { const g = raw.kaigen.reloc, okC = (c: any) => isRec(c) && typeof c.name === "string" && c.name.length > 0 && c.name.length < 12 && typeof c.real === "boolean" && ["inherit", "history", "fiction"].includes(c.origin);

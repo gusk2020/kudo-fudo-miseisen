@@ -949,6 +949,7 @@ export class App {
     else if (sim?.e2200?.state === "road0" && !this.road0Told) { this.road0Told = true; this.toast("特殊号線を描いて開通させるか、見送るかを選んでください(時間は止まっています)"); }   // Stage 24: choosing the era and seats is not the end of the event
     else if (sim?.kaigen?.pending && (this.sheet !== "kaigen" || this.shownPending !== "k" + sim.kaigen.pending.year)) { this.shownPending = "k" + sim.kaigen.pending.year; this.sheet = "kaigen"; this.buildSheet(); this.toast("改元の時です。元号を選んでください(時間は止まっています)"); }
     else if (sim?.policy?.pending && (this.sheet !== "policy" || this.shownPending !== "p" + sim.policy.pending.year)) { this.shownPending = "p" + sim.policy.pending.year; this.sheet = "policy"; this.buildSheet(); this.toast("10年ごとの政策介入の機会です(時間は止まっています)"); }   // Issue #92 (A): the window opens at once even when the 介入 sheet was already on screen (switching to 介入優先 is done there) -- before, the sheet kept its old page and nothing seemed to happen until it was tapped again
+    if (sim && (sim.kaigen?.pending || sim.e2200?.state === "pending") && !this.cpBusy && !this.catching && checkpointDue(sim)) void this.takeCheckpoint();   // Stage 45: an era change or a relocation has just opened: the save point is taken now, before anything is chosen
     if (!sim || !w || !run || !sim.ceremonyDone || sim.speed === 0 || document.hidden || this.catching || this.s.step < 5 || sim.policy?.pending || sim.kaigen?.pending || waiting2200(sim)) { this.lastTick = now; this.r.setQuiet(false); return; }   // (Stage 43: whenever the game waits, the map is drawn live again)
     if (run.waiting) { this.lastTick = now; if (!this.cpBusy) void this.takeCheckpoint(); return; }
     const dt = Math.min(250, Math.max(0, now - this.lastTick)); this.lastTick = now;
@@ -988,7 +989,7 @@ export class App {
     try {
       ensureIdentity(sim); markCheckpoint(sim, due); sim.lastWallMs = Date.now(); const json = JSON.stringify(makeSave(this.s, sim)), st = seatsOf(this.s);   // (serialised in the same breath as the marking)
       const r = await writeCheckpoint(idbCpStore, json, due, { capital: seatPrefName(sim.capital ?? st.capital), sub: seatPrefName(sim.subCapital ?? st.sub), id: identityOf(sim) });
-      this.toast(r.ok ? `${due.year}年の自動セーブポイントを作りました${due.kind === "reloc" ? "(遷都の直後)" : ""}` : `自動セーブポイントを作れませんでした(${r.error})。ゲームはこのまま続けられます`);
+      this.toast(r.ok ? `${due.year}年の自動セーブポイントを作りました${due.kind === "reloc" ? (due.pre ? "(遷都の直前。読み込むと選び直せます)" : "(遷都の直後)") : due.dk === "kaigen" ? "(改元の直前。読み込むと選び直せます)" : ""}` : `自動セーブポイントを作れませんでした(${r.error})。ゲームはこのまま続けられます`);
       if (this.sheet === "menu") this.buildSheet();
     } catch (e) { this.toast(`自動セーブポイントを作れませんでした(${e instanceof Error ? e.message : "不明"})。ゲームはこのまま続けられます`); }
     finally { this.cpBusy = false; run.waiting = false; this.lastTick = performance.now(); this.acc = 0; }
@@ -1624,7 +1625,7 @@ export class App {
     const list = id ? all.filter((e) => inHistory(e, id)) : [], old = id ? all.filter((e) => !e.wid) : all.filter((e) => !e.wid);
     const mb = (e: CpEntry) => `${(e.bytes / 1048576).toFixed(1)}MB`;
     const row = (e: CpEntry, legacy: boolean) => {
-      const label = e.kind === "decision" ? `${e.year}年 判断直前(${e.dk === "kaigen" ? "改元" : e.dk === "policy" ? "政策介入" : e.dk === "reloc" ? "遷都" : "判断"})` : e.kind === "reloc" ? `${e.year}年 遷都の${e.v ? "直後" : "直前(旧)"}(第${e.n ?? "?"}回)` : `${e.year}年 50年ごと`, text = `${label} / ${e.capital} / ${e.sub} / ${mb(e)}`;
+      const label = e.kind === "decision" ? e.v === 3 && e.dk === "kaigen" ? `${e.year}年 改元の直前` : `${e.year}年 判断直前(${e.dk === "kaigen" ? "改元" : e.dk === "policy" ? "政策介入" : e.dk === "reloc" ? "遷都" : "判断"})` : e.kind === "reloc" ? `${e.year}年 遷都の${e.v === 3 ? "直前" : e.v ? "直後" : "直前(旧)"}(第${e.n ?? "?"}回)` : `${e.year}年 50年ごと`, text = `${label} / ${e.capital} / ${e.sub} / ${mb(e)}`;
       body.append(h("div", { class: "slot-row cp-row" + (legacy ? " cp-legacy" : ""), id: `cp-${e.year}-${e.kind}${e.dk ? "-" + e.dk : ""}` + (legacy ? "-old" : "") }, h("span", { class: "slot-text", title: text }, text),
         h("button", { class: "slot-load cp-load", onclick: async () => { if (!confirm(`${label}から再開します。今のゲームは、保存していなければ失われます。よろしいですか?`)) return; const j = await readCheckpoint(idbCpStore, e); if (!j) { this.toast("読み込めません(データが見つかりません)"); return; } const p = parseSave(j); if (p.ok && p.sim) { if (e.kind === "decision") prepareDecisionLoad(p.sim); void this.adopt(p); } else this.toast("読み込めません: " + (p.problems[0] ?? "壊れたデータ")); } }, "読込")));
     };
@@ -1641,6 +1642,8 @@ export class App {
     if (l.sim) { l.sim.lastWallMs = 0;
       // Stage 30A: a load restores the world and timeline it was saved in; if that timeline already holds a later checkpoint, the game goes on as a new branch (a save from before Stage 30A becomes a world of its own)
       let br = false; try { br = assignBranch(l.sim, await listCheckpoints(idbCpStore)); } catch { ensureIdentity(l.sim); } if (br) l.problems = [...l.problems, "別の分岐として続けます"]; }
+    // Stage 45: a load (a save taken just before an era change or a relocation, above all) starts the decision afresh: nothing of a choice made on the screen before the load is carried into it
+    this.e22 = null; this.e22Pick = null; this.rwStage = 0; this.rwSkip = false; this.rwSnap = null; this.rwDraft = null; this.spMode = "new"; this.spSym = null; this.shownPending = ""; this.road0Told = false; if (this.sheet === "e2200" || this.sheet === "kaigen" || this.sheet === "rwreview" || this.sheet === "policy") { this.sheet = null; this.buildSheet(); }
     this.sim = null; this.cerDraft = {}; this.pin = null; this.store.replace(l.map); this.creationPrimed = false; this.creationStatus.clear(); this.pendingSim = l.sim; this.saveAfterAttach = !!l.sim; this.r.fit(l.map);
     if (l.quarantine) putRaw(this.saveKey + ":quarantine", { savedAt: Date.now(), quarantine: l.quarantine });
     if (l.quarantine) this.toast(`道路データは読み込めませんでした(地図だけ読み込み。保存データは消していません): ${l.problems.find((p) => !/退避/.test(p)) ?? l.problems[0] ?? "原因不明"}`);   // Stage 37: a refused road network is never reported as a successful load

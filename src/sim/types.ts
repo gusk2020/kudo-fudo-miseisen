@@ -156,7 +156,7 @@ export interface SimState {
   moves20?: { pref: string; pos: Vec; by: "capital" | "sub" | "palace"; since?: number; extra?: boolean }[];
   /** Stage 30A: the world this game belongs to, the timeline within it, and the timelines it branched from (with the year it left each). Absent = a save from before Stage 30A */
   wid?: string; tl?: string; anc?: { tl: string; y: number }[];
-  cp?: { y50: number; reloc: number };   // Stage 26: the last 50-year mark a checkpoint was taken for, and how many relocation events have had theirs
+  cp?: { y50: number; reloc: number; /** Stage 45: the year of the last era change saved just before it was decided */ kg?: number };   // Stage 26: the last 50-year mark a checkpoint was taken for, and how many relocation events have had theirs
   e2200hist?: import("./event2200").E2200[];   // Stage 25: the relocation events before the latest one (every 150 years from 2200)
   /** Stage 28: the year of the first relocation event of this game (2100 for a game started in Stage 28 or later). Absent = an older game: its events keep the 2200, 2350, ... schedule. */
   relocSkipped?: number[];   // Stage 35: the scheduled years of the relocation boundaries a fully unattended game skipped (never made up later)
