@@ -11,8 +11,9 @@ import { buildIndex, layPath, setEdgeState } from "./network";
 import { canBuildNext, canExtend, extendSpecial, routeCells, routeStroke, seatsPass, specialFullName, specialRoutes } from "./special41";
 import type { SimEdge, SimState } from "./types";
 import { cellDistKm, pathfind, type World } from "./world";
+import { crossRuns, layRun, openSpecialCross, type SpecialCross } from "./special44";
 
-export interface ExtPreview { ok: boolean; reasons: string[]; cells: number[]; path: Vec[]; lengthKm: number; passes: string[]; maxGradePct: number; endName: string; ext: true; sym: string; closes: boolean; note?: string }
+export interface ExtPreview { ok: boolean; reasons: string[]; cells: number[]; path: Vec[]; lengthKm: number; passes: string[]; maxGradePct: number; endName: string; ext: true; sym: string; closes: boolean; note?: string; /** Stage 44 (9): the land runs and the water crossings between them (a drawn line over islands) */ runs?: number[][]; cross?: SpecialCross[] }
 const bad = (sym: string, r: string): ExtPreview => ({ ok: false, reasons: [r], cells: [], path: [], lengthKm: 0, passes: [], maxGradePct: 0, endName: "", ext: true, sym, closes: false });
 const km = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** The cells where the route ends (odd number of sections meet); none for a loop. */
@@ -31,6 +32,16 @@ export function previewExtension(sim: SimState, w: World, sym: string, drawn: Ve
   // the start: an end of the route when one is near, else the nearest place on it
   const e0 = nearestOf(drawn[0], ends), a0 = nearestOf(drawn[0], rc), start = e0.k >= 0 && e0.d <= R ? e0 : a0;
   if (start.k < 0 || start.d > R) return bad(sym, `${specialFullName(sym)}の近くから描き始めてください(路線から${Math.round(R)}km以内)`);
+  // Stage 44 (9): a line that leaves this land (a peninsula's tip, an island) crosses the water with one bridge or tunnel per gap, up to 1.5x the era's single facility
+  if (sim.s44) {
+    const cr = crossRuns(sim, w, drawn.slice(1), start.k); if ("reason" in cr) return bad(sym, cr.reason);
+    if (cr.cross.length) {
+      const path: Vec[] = []; let L = 0;
+      cr.runs.forEach((run, i) => { let cur = run[0]; path.push(w.cellPos(cur)); for (const to of run.slice(1)) { const seg = pathfind(w, cur, to, { margin: 18 }); for (const k of seg ?? [to]) { const q = w.cellPos(k), p0 = path[path.length - 1]; L += Math.hypot(q[0] - p0[0], q[1] - p0[1]); path.push(q); } cur = to; } if (cr.cross[i]) { const q = w.cellPos(cr.cross[i].b); L += cr.cross[i].km; path.push(q); } });
+      const endK = cr.runs[cr.runs.length - 1].slice(-1)[0];
+      return { ok: true, reasons: [], cells: cr.runs.flat(), path, lengthKm: Math.round(L), passes: [], maxGradePct: 0, endName: w.cityByCell.get(endK)?.name ?? "", ext: true, sym, closes: false, runs: cr.runs, cross: cr.cross, note: `橋・トンネル${cr.cross.length}か所(${cr.cross.map((x) => `${x.fac === "bridge" ? "橋" : "トンネル"}${x.km}km`).join("・")})` };
+    }
+  }
   // the end: back on the route (a loop) when the line comes back to it, else where the finger stopped
   const last = drawn[drawn.length - 1], eE = nearestOf(last, ends.filter((k) => k !== start.k)), aE = nearestOf(last, rc);
   const back = eE.k >= 0 && eE.d <= R ? eE : aE.d <= Math.min(R, 15) && km(w.cellPos(aE.k), w.cellPos(start.k)) > 20 ? aE : null;
@@ -51,7 +62,9 @@ export interface ExtResult { ok: boolean; reason: string; newKm: number; reusedK
 function apply(sim: SimState, w: World, prev: ExtPreview): ExtResult {
   const no = (reason: string): ExtResult => ({ ok: false, reason, newKm: 0, reusedKm: 0, sections: 0, loop: false });
   const r = specialRoutes(sim)[prev.sym]; if (!r || !prev.ok) return no("延長できません");
-  const before = new Set(Object.keys(sim.edges)), l = layPath(sim, w, prev.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month });
+  const before = new Set(Object.keys(sim.edges)); let l: { chain: { edgeId: string; dir: 1 | -1 }[] };
+  if (prev.runs && prev.cross) { const chain: { edgeId: string; dir: 1 | -1 }[] = []; for (let i = 0; i < prev.runs.length; i++) { const c = layRun(sim, w, prev.runs[i]); if (!c) return no("経路を作れません(山・海・湖で分断されています。描き直してください)"); chain.push(...c); if (prev.cross[i]) chain.push(openSpecialCross(sim, w, prev.cross[i], `${specialFullName(prev.sym)}の延長`)); } l = { chain }; }   // Stage 44 (9)
+  else l = layPath(sim, w, prev.cells, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month });
   const have = new Set(r.edges.map((x) => x.edgeId)), add = [...new Set(l.chain.map((x) => x.edgeId))].filter((id) => !have.has(id));   // (where the drawn line runs along the route itself, nothing is added twice)
   if (!add.length) return no("延長する区間がありません(すでに路線の上です)");
   const c = canExtend(sim, prev.sym, add); if (!c.ok) return no(c.reason);

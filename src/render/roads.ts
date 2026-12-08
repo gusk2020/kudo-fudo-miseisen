@@ -8,7 +8,9 @@ import { edgeShape } from "../sim/network";
 import { GRADE_MODE, GRADE_SHORT, NICK_SHORT, modeOf, type EdgeState, type Grade, type SimEdge, type SimState } from "../sim/types";
 import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
-import { hubsAt } from "../sim/hubs";
+import { FOREIGN, hubsAt, portSite } from "../sim/hubs";
+import { INTL44, intlDef } from "../sim/intl44";
+const INTL_MAX_DASHES = 60, INTL_HUB_MAX_ZOOM = 0.8;   // (0.8: the international flights and sea lanes only on a wide view -- at 1.2 a phone shows ~350 km, and those lines only cross the screen)   // Stage 44 (13): the cost of the international lines stays small on a phone
 import { pickCityCircles } from "./cityCircles";
 import { tierOf } from "../sim/tier23";
 import { LINE, nameWidth, PROMOTED_NAME_ZOOM, placeNames, type Box, type NameCircle } from "./cityNames";
@@ -20,7 +22,7 @@ import { AIR_LOCAL_STYLE, AIR_TRUNK_STYLE, SEA_LOCAL_STYLE, SEA_TRUNK_STYLE, air
 export interface CerOverlay { pts: Vec[]; path?: Vec[]; ok: boolean; segs?: { pts: Vec[]; ferry: boolean }[]; strokes?: Vec[][]; handles?: boolean; sel?: number | null }   // Stage 9: strokes with their control points (handles) and the selected stroke   // segs: land pieces (solid) and sea crossings (dashed) of a previewed route
 export interface RoadArgs {
   sim: SimState | null; w: World | null;
-  layers: { roads: boolean; rail?: boolean; plans: boolean; signs: boolean; abandoned?: boolean; ports?: boolean; airports?: boolean; lanes?: boolean; econ?: boolean };
+  layers: { roads: boolean; rail?: boolean; plans: boolean; signs: boolean; abandoned?: boolean; ports?: boolean; airports?: boolean; lanes?: boolean; econ?: boolean; intl?: boolean };
   cer: CerOverlay[]; pin: Vec | null;
   lite?: boolean;                                                        // light drawing for a slow device: solid lines instead of dashes, fewer labels, no ports
   sel?: string | null;
@@ -37,11 +39,15 @@ export const kindOf = (e: Pick<SimEdge, "standard" | "maglev" | "mode">): EdgeKi
 export const KIND_LABEL9: Record<EdgeKind, string> = { road: "道路", hwy: "高速道路", rail: "鉄道", hsr: "新幹線", maglev: "リニア" };
 export const CASING: Record<Grade | "none", number> = { national: 0x8e1b1b, ken: 0x1b6b3a, fu: 0x5a2a8a, jnr: 0x0b2a55, priv: 0x2a2a6a, none: 0x3a3a3a };   // (the classic map-making legend only)
 
-function pattern(g: Graphics, pts: Vec[], dash: number[]) {
+/** A dashed polyline. `clip` (world x0, y0, x1, y1), when given, leaves out the dashes outside it: the dash phase still runs along the whole line,
+ *  so what is drawn inside is exactly what the unclipped line draws there. (Stage 44: close in, a sea route a few hundred km long is thousands of dashes,
+ *  and every redraw re-uploaded them all -- an 18.8 MB vertex buffer that took 9 s to upload on CI's software GL, which is what held a tap there.) */
+export function pattern(g: Graphics, pts: Vec[], dash: number[], clip?: readonly [number, number, number, number] | null) {
   let i = 0, left = dash[0], draw = true;
   for (let s = 0; s + 1 < pts.length; s++) {
     let [x, y] = pts[s]; const [bx, by] = pts[s + 1]; let seg = Math.hypot(bx - x, by - y); const ux = (bx - x) / (seg || 1), uy = (by - y) / (seg || 1);
-    while (seg > 1e-6) { const step = Math.min(left, seg); if (draw) { g.moveTo(x, -y); g.lineTo(x + ux * step, -(y + uy * step)); } x += ux * step; y += uy * step; seg -= step; left -= step; if (left <= 1e-9) { i = (i + 1) % dash.length; draw = i % 2 === 0; left = dash[i]; } }
+    const out = !!clip && (Math.max(x, bx) < clip[0] || Math.min(x, bx) > clip[2] || Math.max(y, by) < clip[1] || Math.min(y, by) > clip[3]);   // the whole piece is outside: only the phase moves
+    while (seg > 1e-6) { const step = Math.min(left, seg); if (draw && !out) { const ex = x + ux * step, ey = y + uy * step; if (!clip || !(Math.max(x, ex) < clip[0] || Math.min(x, ex) > clip[2] || Math.max(y, ey) < clip[1] || Math.min(y, ey) > clip[3])) { g.moveTo(x, -y); g.lineTo(ex, -ey); } } x += ux * step; y += uy * step; seg -= step; left -= step; if (left <= 1e-9) { i = (i + 1) % dash.length; draw = i % 2 === 0; left = dash[i]; } }
   }
 }
 const KEYS = ["city12", "halo", "facb", "ghost", "ferry", "plan", "cas", "old", "fillDash", "fill", "mid", "rcas", "rfill", "rtie", "rdash", "lanes", "fac", "nodes", "cityTop", "sel", "hl", "ov"];
@@ -69,7 +75,7 @@ export class RoadLayer {
   container = new Container(); private last: RoadArgs | null = null; private sig = "";
   // Everything below is created once and reused: creating and destroying Graphics/Text on every redraw leaked ~130 KB each time (Issue #7).
   private g = Object.fromEntries(KEYS.map((k) => [k, new Graphics()])) as Record<string, Graphics>;
-  private nameLayer = new Container(); private names: Text[] = []; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
+  private nameLayer = new Container(); private names: Text[] = []; private intlTexts: Text[] = []; /** Stage 44: what the last drawing put off the map (tests) */ intlDrawn = { links: 0, air: 0, sea: 0, labels: [] as string[] }; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
   constructor() { for (const k of KEYS.filter((k) => k !== "ov")) this.container.addChild(this.g[k]); this.container.addChild(this.signLayer, this.nameLayer, this.g.ov); }
   private nameText(i: number): Text { let t = this.names[i]; if (!t) { t = new Text({ text: "", style: { fontSize: 12, fontWeight: "700", fill: 0x111111, stroke: { color: 0xffffff, width: 3 } } }); this.names[i] = t; this.nameLayer.addChild(t); } return t; }
   private sign(i: number) {
@@ -158,6 +164,52 @@ export class RoadLayer {
       let nn = 0; for (const p of placeNames(sorted, fixed, zoom)) { const t = this.nameText(nn++); t.text = sorted[p.i].name!; t.visible = true; t.scale.set(1 / zoom); t.position.set(p.x / zoom, p.y / zoom); }
     }
   }
+  /** Stage 44 (13, 14): the international routes. No foreign map: each route is a line from where it leaves Japan (the anchor's shore, the port, the airport) toward its
+   *  destination's direction, to the edge of the map, and the destination's NAME there (once per destination). Fixed links (road / railway: bridge, undersea tunnel,
+   *  floating bridge; intl44.ts) are drawn like roads / railways, those under construction thin and dashed; international flights and sea lanes (hubs.ts, which had
+   *  never been drawn) are faint dashed lines, the busiest few per destination. Switches: the 国際線 layer (all), and "intl:road" / "intl:rail" / "intl:air" / "intl:sea".
+   *  Display only: switching any of them off changes nothing in the game. */
+  /** at most this many dashes per international line; flights and sea lanes only below this zoom (at city zoom they would cross the screen with their names off it) */
+  private drawIntl(a: RoadArgs, sim: SimState, w: World, zoom: number, px: (n: number) => number, lite: boolean) {
+    this.intlDrawn = { links: 0, air: 0, sea: 0, labels: [] }; for (const t of this.intlTexts) t.visible = false;
+    if (a.layers.intl === false) return; const hide = new Set(a.hide ?? []), g = this.g.lanes;
+    const c0 = w.cellPos(0), c1 = w.cellPos(w.N - 1), x0 = Math.min(c0[0], c1[0]), x1 = Math.max(c0[0], c1[0]), y0 = Math.min(c0[1], c1[1]), y1 = Math.max(c0[1], c1[1]);
+    const toEdge = (p: Vec, d: Vec): Vec => { let t = Infinity; if (d[0] > 1e-9) t = Math.min(t, (x1 - p[0]) / d[0]); if (d[0] < -1e-9) t = Math.min(t, (x0 - p[0]) / d[0]); if (d[1] > 1e-9) t = Math.min(t, (y1 - p[1]) / d[1]); if (d[1] < -1e-9) t = Math.min(t, (y0 - p[1]) / d[1]); t = isFinite(t) ? Math.max(0, t) : 0; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
+    const labelAt = new Map<string, Vec>();
+    const clip = this.lastClip; const seg = (p: Vec, q: Vec, colour: number, width: number, alpha: number, dash: number) => { if (dash > 0) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.min(INTL_MAX_DASHES, Math.floor(L / (dash * 2))));   /* (a line across the map at city zoom would be a thousand dashes: at most INTL_MAX_DASHES, longer dashes instead) */ for (let i = 0; i < n; i++) { const t0 = (2 * i) / (2 * n), t1 = (2 * i + 1) / (2 * n); if (clip) { const ax = p[0] + (q[0] - p[0]) * t0, ay = p[1] + (q[1] - p[1]) * t0, bx = p[0] + (q[0] - p[0]) * t1, by = p[1] + (q[1] - p[1]) * t1; if (Math.max(ax, bx) < clip[0] || Math.min(ax, bx) > clip[2] || Math.max(ay, by) < clip[1] || Math.min(ay, by) > clip[3]) continue; } g.moveTo(p[0] + (q[0] - p[0]) * t0, -(p[1] + (q[1] - p[1]) * t0)).lineTo(p[0] + (q[0] - p[0]) * t1, -(p[1] + (q[1] - p[1]) * t1)); } } else g.moveTo(p[0], -p[1]).lineTo(q[0], -q[1]); g.stroke({ width: px(width), color: colour, alpha, cap: "round" }); };
+    // fixed links
+    for (const L of sim.intl44?.links ?? []) {
+      const d = intlDef(L.id); if (!d) continue; const from = portSite(w, L.anchor); if (!from) continue; const to = toEdge(from, d.dir), open = L.state === "open";
+      const road = L.mode !== "rail" && !hide.has("intl:road"), rail = L.mode !== "road" && !hide.has("intl:rail"); if (!road && !rail) continue;
+      const off = road && rail ? px(2.2) : 0, n: Vec = [-d.dir[1] * off, d.dir[0] * off];
+      if (road) seg([from[0] + n[0], from[1] + n[1]], [to[0] + n[0], to[1] + n[1]], open ? 0xd9534f : 0x9a7a7a, open ? 4 : 2, open ? 0.95 : 0.7, open ? 0 : px(6));
+      if (rail) seg([from[0] - n[0], from[1] - n[1]], [to[0] - n[0], to[1] - n[1]], open ? 0x2a2a6a : 0x7a7a9a, open ? 3 : 1.6, open ? 0.95 : 0.7, open ? 0 : px(6));
+      this.intlDrawn.links++; if (!labelAt.has(d.destName)) labelAt.set(d.destName, to);
+    }
+    // international flights and sea lanes (the busiest few per destination)
+    const at = zoom < INTL_HUB_MAX_ZOOM ? hubsAt(sim, Number.POSITIVE_INFINITY) : null, per = lite ? 1 : zoom < 0.5 ? 2 : 4;   // (zoomed in, nothing below is drawn: skip the route filtering too)
+    if (at)
+    for (const mode of ["air", "sea"] as const) {
+      if (hide.has("intl:" + mode)) continue; const byDest = new Map<string, typeof at.routes>();
+      for (const r of at.routes) if (r.intl && r.mode === mode && r.state === "open") (byDest.get(r.b) ?? byDest.set(r.b, []).get(r.b)!).push(r);
+      for (const [dest, rs] of byDest) {
+        const f = FOREIGN.find((x) => x.id === dest); if (!f) continue;
+        for (const r of rs.sort((p, q) => q.vol - p.vol).slice(0, per)) {
+          const from = mode === "sea" ? portSite(w, r.a) : (() => { const ap = at.airports.find((x) => x.city === r.a); return ap ? w.cellPos(ap.site) : w.cityById.get(r.a)?.pos ?? null; })(); if (!from) continue;
+          const to = toEdge(from, f.dir); seg(from, to, mode === "air" ? 0x4f78b4 : 0x1f8fb0, mode === "air" ? 1.6 : 2, 0.45, px(mode === "air" ? 7 : 5)); this.intlDrawn[mode]++;
+          if (!labelAt.has(f.name)) labelAt.set(f.name, to);
+        }
+      }
+    }
+    // the destinations' names, inside the edge
+    let i = 0; const half = (n: number) => n / 2 / zoom;
+    for (const [name, p] of labelAt) {
+      let t = this.intlTexts[i]; if (!t) { t = new Text({ text: "", style: { fontSize: 11, fontWeight: "700", fill: 0x1b2a4a, stroke: { color: 0xffffff, width: 3 } } }); this.intlTexts[i] = t; this.nameLayer.addChild(t); }
+      t.text = name; t.visible = true; t.scale.set(1 / zoom); const tw = t.width, th = t.height;
+      t.position.set(Math.max(x0, Math.min(x1 - tw, p[0] - half(tw * zoom))), -Math.min(y1 - 0, Math.max(y0 + th, p[1] + half(th * zoom)))); i++; this.intlDrawn.labels.push(name);
+    }
+    void INTL44;
+  }
   /** Stage 8/9: ports and airports, each in two sizes only (large: 国際拠点港湾以上 / 国際ハブ空港; small: the rest), and the busiest domestic flights.
    *  International routes are kept in the simulation but not drawn. */
   private drawHubs(a: RoadArgs, sim: SimState, w: World, zoom: number, year: number | null, px: (n: number) => number, lite: boolean) {
@@ -180,7 +232,7 @@ export class RoadLayer {
     }
     void AIR_STYLE;
     if (zoom < (lite ? 0.5 : 0.22)) return;
-    if (showP) for (const p of at.ports) { const big = p.tier >= 3; if (far && !big) continue; const c = pos(p.city); if (!c) continue; const s = px(big ? PORT_SIZE[1] : PORT_SIZE[0]); nodes.rect(c[0] + px(5), -c[1] + px(2), s, s).fill({ color: big ? PORT_COL2[1] : PORT_COL2[0] }).stroke({ width: px(1.2), color: 0xffffff }); }
+    if (showP) for (const p of at.ports) { const big = p.tier >= 3; if (far && !big) continue; const c = portSite(w, p.city); if (!c) continue; const s = px(big ? PORT_SIZE[1] : PORT_SIZE[0]); nodes.rect(c[0] - s / 2, -c[1] - s / 2, s, s).fill({ color: big ? PORT_COL2[1] : PORT_COL2[0] }).stroke({ width: px(1.2), color: 0xffffff }); }
     // (Stage 43: a regional airport with flights is shown on the nationwide view too, so a drawn flight ends at an airport)
     const served = new Set(at.routes.filter((r) => r.mode === "air" && !r.intl && r.state === "open").flatMap((r) => [r.a, r.b]));
     if (showA) for (const x of at.airports) { const hub = x.kind === "hub" && (year === null || !x.build); if (far && !hub && (lite || !served.has(x.city))) continue; const c = pos(x.city); if (!c) continue; const s = hub && x.site !== w.cityById.get(x.city)?.cell ? w.cellPos(x.site) : c; plane(nodes, s[0], s[1], px(hub ? 2 : 1.2), hub ? 0xffc83a : 0xffffff); }
@@ -190,13 +242,18 @@ export class RoadLayer {
   /** Stage 43 (A5): how many domestic flights the last drawing showed, by tier, against how many are open in the game (tests, diagnosis) */
   airDrawn = { trunk: 0, local: 0, open: 0 };
   set(a: RoadArgs, zoom: number) { this.last = a; const sg = RoadLayer.signature(a, zoom); if (sg === this.sig) return false; this.sig = sg; this.draw(a, zoom); return true; }
+  /** Stage 44: the world rectangle worth drawing dashes in (the screen with one screen of margin on every side; set by the renderer). A redraw follows every
+   *  view change (renderer.setView), so a pan of more than a screen shows the dashes there a moment later; nothing else is clipped. */
+  viewBox: (() => readonly [number, number, number, number]) | null = null;
+  /** the clip the last drawing used (the renderer redraws when a quiet view change leaves it) */
+  lastClip: readonly [number, number, number, number] | null = null;
   redraw(zoom: number) { if (this.last) { this.sig = ""; this.set(this.last, zoom); } }
   private draw(a: RoadArgs, zoom: number) {
     for (const k of Object.keys(this.g)) this.g[k].clear(); for (const t of this.names) t.visible = false; this.drawnCircles = [];
     let count = 0;
     const px = (n: number) => n / zoom, { sim, w } = a;
     if (sim && w) {
-      const lite = !!a.lite, pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash));
+      const lite = !!a.lite, clip = (this.lastClip = this.viewBox?.() ?? null), pat = (g: Graphics, pts: Vec[], dash: number[]) => (lite ? line(g, pts) : pattern(g, pts, dash, clip));
       const showRoads = a.layers.roads, showRail = a.layers.rail ?? true, showAband = a.layers.abandoned ?? true;
       const best = new Map<string, Grade>(), hide = new Set(a.hide ?? []);
       for (const r of Object.values(sim.routes)) {
@@ -274,6 +331,7 @@ export class RoadLayer {
       }
       if (sim.city12 && (a.layers.econ ?? true)) { this.drawCityEcon(sim, w, zoom, null, px, lite); if (sim.metro) this.drawCityCircles(sim, w, zoom, null, px, lite); }
       if (sim.stage3 && sim.hubs) this.drawHubs(a, sim, w, zoom, null, px, lite);
+      if (sim.stage3) this.drawIntl(a, sim, w, zoom, px, lite);   // Stage 44 (13): the international routes, toward the edge of the map
       else if ((a.layers.ports ?? true) && !lite && sim.stage3 && zoom >= 0.5) {
         // supporting modes (games from before Stage 8): a port (blue square) at coastal cities, an airport (white cross) once it has opened
         const yr = Number.POSITIVE_INFINITY;

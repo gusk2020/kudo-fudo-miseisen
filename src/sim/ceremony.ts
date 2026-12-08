@@ -1,5 +1,6 @@
 /** 開通の儀: turn two hand-drawn curves into snapped, previewable routes. Pure; no DOM. */
 import { dist, pointSegDist } from "../core/geom";
+import { layRun, openSpecialCross, specialCross } from "./special44";
 import type { Vec } from "../core/types";
 import { designate, ev, routeOfficial } from "./engine";
 import { buildIndex, layPath, nodeSplitAt, setEdgeState } from "./network";
@@ -287,6 +288,11 @@ export function performRoad0(sim: SimState, w: World, prev: NatPreview): { route
   const TMP = "r.__national0"; sim.routes[TMP] = { id: TMP, edges: chain, active: false, oldEdges: [] } as unknown as SimState["routes"][string];
   { const idx = buildIndex(sim, "road"); for (const s of prev.segments) if (s.ferry || s.lake) for (const k of s.cells) nodeSplitAt(sim, w, idx, k); }
   for (const s of prev.segments) {
+    if ((s.ferry || s.lake) && sim.s44) {   // Stage 44 (9): a drawn special route crosses water with a bridge / tunnel up to 1.5x the era's single facility instead of a ferry
+      const [a, b] = s.cells, x = specialCross(sim, w, a, b);
+      if (x && (a === x.a || pathfind(w, a, x.a, { margin: 18 })) && (b === x.b || pathfind(w, x.b, b, { margin: 18 }))) {   // (both shore approaches exist before anything is built)
+        chain.push(...(layRun(sim, w, [a, x.a]) ?? [])); chain.push(openSpecialCross(sim, w, x, gate?.sym ? specialFullName(gate.sym) : "国道0号")); chain.push(...(layRun(sim, w, [x.b, b]) ?? [])); continue; }
+    }
     if (s.ferry || s.lake) {
       const [a, b] = s.cells, ca = w.cityByCell.get(a), cb = w.cityByCell.get(b);
       const e = ca && cb ? findFerry(sim, w, ca, cb, "road") ?? makeFerry(sim, w, ca, cb, "road", "国道0号を結ぶため航路を設けた") : makeFerryAt(sim, w, { cell: a, pos: w.cellPos(a) }, { cell: b, pos: w.cellPos(b) }, "road", "国道0号を結ぶため航路を設けた", `ferry:${nearTown(w, a)}〜${nearTown(w, b)}フェリー(国道0号)`);

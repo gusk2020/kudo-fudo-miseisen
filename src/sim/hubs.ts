@@ -78,6 +78,20 @@ export const intlCapable = (a: AirportState, y: number) => a.until === undefined
 
 // ---- geometry ----
 const faceMemo = worldMemo<Map<number, Vec>>();
+/** Stage 44 (4): where a port stands -- display and the ends of its sea routes, never the game's data (a port is still its city's).
+ *  The city's centre is often inland, so the port is put on the nearest shore: the land cell of the city's own land mass nearest the centre that touches water,
+ *  within ~30 km, at the edge between that cell and its water neighbour (the coastline). A lake shore counts (a lake port). No shore within reach: the city centre. */
+const portMemo = new WeakMap<World, Map<string, Vec>>();
+export function portSite(w: World, cityId: string): Vec | null {
+  const c = w.cityById.get(cityId); if (!c) return null; let m = portMemo.get(w); if (!m) { m = new Map(); portMemo.set(w, m); } const hit = m.get(cityId); if (hit) return hit;
+  const nx = w.nx, i0 = c.cell % nx, j0 = (c.cell / nx) | 0, R = Math.max(2, Math.round(30 / w.cell)), mass = w.lm[c.cell], water = (i: number, j: number) => i < 0 || j < 0 || i >= nx || j >= w.ny || w.t.land[j * nx + i] === 0;
+  let best: Vec | null = null, bd = Infinity;
+  for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+    const i = i0 + di, j = j0 + dj, d = Math.hypot(di, dj); if (d > R || d >= bd || water(i, j)) continue; const k = j * nx + i; if (mass && w.lm[k] !== mass) continue;
+    for (const [ei, ej] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (water(i + ei, j + ej)) { const q = w.cellPos(k); best = [q[0] + (ei * w.cell) / 2, q[1] + (ej * w.cell) / 2]; bd = d; break; }   // (grid j grows northward: cellPos y = y0 + j*cell)
+  }
+  const v = best ?? c.pos; m.set(cityId, v); return v;
+}
 /** Which way a coastal cell faces the open sea: the mean direction to the sea cells within ~50 km (lakes do not count). */
 export function facing(w: World, cell: number): Vec {
   let m = faceMemo.get(w); if (!m) { m = new Map(); faceMemo.set(w, m); } const hit = m.get(cell); if (hit) return hit;

@@ -1,4 +1,5 @@
 import { mayScheduleServiceFor, railMainlineOpen } from "./rules1800";
+import { deepSeaOk } from "./special44";
 /**
  * Strait links (Issue #15): where a ferry runs, the game may decide to build a bridge or a tunnel in its place -- for roads and railways alike, earlier and more often than
  * history did, but never faster than the technology, the money and the traffic allow.
@@ -66,7 +67,7 @@ export function chooseStructure(sim: SimState, gapKm: number, km: number, mode: 
   // Stage 13: a tunnel under water has a technology rule of its own (tech.wk): its reach and its price are not the bridge's or the land tunnel's
   const wk = sim.tech.wk, reach = wk !== undefined ? waterTechAt(wk, year).reachKm : now.tunnelKm, maxPlan = wk !== undefined ? PLAN_WATER_TUNNEL_MAX_KM : PLAN_TUNNEL_MAX_KM;
   const b = gapKm <= now.bridgeKm ? { fac: "bridge" as const, cost: price("bridge", gapKm) } : null, t = gapKm <= reach ? { fac: "tunnel" as const, cost: price("tunnel", gapKm) } : null;
-  if (t && gapKm > maxPlan) return b;   // no tunnel is planned across water wider than the world's longest (the Channel Tunnel's 38 km): a wider sea stays a ferry
+  if (t && gapKm > maxPlan && !deepSeaOk(sim, year)) return b;   // (Stage 44 (10): lifted from 2500 while road priority is in force)   // no tunnel is planned across water wider than the world's longest (the Channel Tunnel's 38 km): a wider sea stays a ferry
   if (b && t) return b.cost <= BRIDGE_PREF * t.cost ? b : t;
   // a strait a bridge will span within BRIDGE_WAIT_YEARS is waited for rather than tunnelled: the bridge is the structure the crossing is meant to get
   if (!b && t && gapKm <= techAt(sim.tech.k, year + BRIDGE_WAIT_YEARS / sim.tech.k).bridgeKm && wk === undefined) return null;   // (Stage 13: with the water-tunnel rule the tunnel is built when it is ready; waiting for a bridge is the older games' rule)

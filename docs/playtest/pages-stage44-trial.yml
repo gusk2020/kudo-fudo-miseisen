@@ -1,0 +1,71 @@
+# This file becomes `.github/workflows/pages.yml` ONLY on a frozen branch `claude/release-pages-stage44trial-<sha>` (see docs/STAGE44-PUBLISH-RUNBOOK.md). PREPARED, NOT RUN:
+# publishing Stage 44 needs the owner's explicit permission for THIS version (a permission given for an earlier version is not reused).
+# workflow_dispatch only. Deploys ONE site: Stage 41 root, /stage42/ and /stage43/ byte-identical to what is live now, plus the Stage 44 trial at /stage44/.
+name: Pages
+on:
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/checkout@v4
+        with: { ref: 9e0a8c805f29af18e8cf018254832d79573aa5c7, path: published41 }
+      - uses: actions/checkout@v4
+        with: { ref: 2fc9922dc4297238efa32f79dce4247aeedae466, path: stage42 }
+      - uses: actions/checkout@v4
+        with: { ref: f53218bf5ee8dbf3b2fb399f0e7fee231ed6465e, path: stage43 }
+      - uses: actions/checkout@v4
+        with: { path: stage44 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the pinned Stage 41 at the root (as live)
+        working-directory: published41
+        env: { BASE_PATH: /kudo-fudo-miseisen/ }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 42 trial for /stage42/ (as live)
+        working-directory: stage42
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage42/, VITE_SAVE_NS: stage42trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 43 trial for /stage43/ (as live)
+        working-directory: stage43
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage43/, VITE_SAVE_NS: stage43trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build Stage 44 for /stage44/ with its own storage names
+        working-directory: stage44
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage44/, VITE_SAVE_NS: stage44trial }
+        run: |
+          npm ci
+          npm run build
+      - name: GUARD - assemble; every live file (root, /stage42/, /stage43/) reproduced byte for byte, nothing else changes
+        env: { STAGE44_SHA: "${{ github.sha }}" }
+        run: stage44/tools/stage44-assemble.sh published41/dist stage42/dist stage43/dist stage44/dist composite
+      - name: GUARD - real-browser isolation of the four saves (41 -> 42 -> 43 -> 44 on one origin)
+        working-directory: stage44
+        run: |
+          npx playwright install --with-deps chromium
+          node tools/isolation-check3.mjs ../composite
+      - name: GUARD - the Stage 43 features in a new 1800 game of the /stage44/ build
+        working-directory: stage44
+        run: node tools/stage43-trial-check.mjs ../composite --trial stage44/
+      - name: GUARD - the Stage 44 items (PR #101) in a new 1800 game of the /stage44/ build
+        working-directory: stage44
+        run: node tools/stage44-trial-check.mjs ../composite
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: composite }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

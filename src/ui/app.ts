@@ -8,6 +8,7 @@ const STANCE_LABEL86: Record<string, string> = { heisei: "均衡", shubun: "道�
 import { nightField } from "../sim/night41";
 import { glyphState, installGlyphCheck } from "./glyph41";
 import { SPECIAL_SYMS, canBuildNext, nextSpecial, specialFullName, specialRoutes, specialOfficial as specialOfficialOf0 } from "../sim/special41";
+import { applyBranch, performBranch } from "../sim/special44";
 import { checkExtension, checkFree, checkLoop, freePassKm, performExtension, performFree, performLoop, previewExtension, splitFree, splitLoop, type ExtPreview } from "../sim/specialDraw41";
 const specialOfficialOf = (sym: string) => (sym === "1" || sym === "0" ? `国道${sym}号` : specialOfficialOf0(sym));
 import { facilityFiction, fictionMark } from "../sim/fiction41";
@@ -260,9 +261,11 @@ export class App {
     { const co = !this.sim || !!this.sim.pot17; if (this.r.capitalsOnly !== co) { this.r.capitalsOnly = co; this.render(); } }   // Stage 18: the base map names only the capitals in a Stage 17 game
     const w0 = this.world, cerTool = this.tool === "cer-kokudo1" || this.tool === "cer-fudo1" || this.tool === "cer-kokudo0", cer = (["kokudo1", "fudo1", "kokudo0"] as CerKind[]).map((k) => this.cerDraft[k]).filter(Boolean).map((d) => ({ strokes: d!.strokes, handles: cerTool && this.cerMode !== "draw", sel: cerTool ? this.cerSel : null, pts: d!.pts, path: d!.prev.path, ok: d!.prev.ok, segs: (d!.prev as NatPreview).segments && w0 ? (d!.prev as NatPreview).segments.map((sg) => ({ pts: sg.cells.map((c) => w0.cellPos(c)), ferry: sg.ferry })) : undefined }));
     if (this.cerLive) cer.push({ strokes: [this.cerLive], handles: false, sel: null, pts: this.cerLive, path: undefined as any, ok: true, segs: undefined });
+    // Stage 44 (7): while an existing special route is the target of an extension or a branch, its whole line is shown again as at its opening ceremony (the thick green line), so the new part can be joined to it
+    if (this.sim?.e2200?.state === "road0" && this.spSym && (this.spMode === "extend" || this.spMode === "branch") && this.world) { const r = specialRoutes(this.sim)[this.spSym]; if (r) for (const ref of r.edges) { const e = this.sim.edges[ref.edgeId]; if (!e || e.cells.length < 2) continue; const pts = e.cells.map((k) => this.world!.cellPos(k)); cer.push({ strokes: [], handles: false, sel: null, pts: [], path: pts as any, ok: true, segs: undefined }); } }
     const L = this.s.layers, onRoads = (this.s.step >= 5 && !!this.sim) || this.s.step === 6;
     if (onRoads) this.ensureWorld();
-    this.r.setRoads({ sim: this.sim, w: onRoads ? this.world : null, layers: { roads: L.roads, rail: L.rail, plans: L.plans, signs: L.signs, abandoned: L.abandoned, ports: L.ports, airports: L.airports, lanes: L.lanes, econ: L.econ }, cer: this.s.step === 6 ? cer : [], pin: this.s.step === 6 ? this.pin : null, lite: this.lite, hl: this.hl ? { edges: this.hl.edges, ...(this.hl.air ? { air: this.hl.air } : {}) } : null, sel: this.selEdge, hide: [...this.hide], names: this.names });
+    this.r.setRoads({ sim: this.sim, w: onRoads ? this.world : null, layers: { roads: L.roads, rail: L.rail, plans: L.plans, signs: L.signs, abandoned: L.abandoned, ports: L.ports, airports: L.airports, lanes: L.lanes, econ: L.econ, intl: L.intl }, cer: this.s.step === 6 ? cer : [], pin: this.s.step === 6 ? this.pin : null, lite: this.lite, hl: this.hl ? { edges: this.hl.edges, ...(this.hl.air ? { air: this.hl.air } : {}) } : null, sel: this.selEdge, hide: [...this.hide], names: this.names });
   }
   /** After terrain exists: attach a loaded sim only if it matches this map and terrain exactly; otherwise quarantine it. */
   private attachPendingSim() {
@@ -749,10 +752,10 @@ export class App {
     return { capital: sim.capitalPos ?? homeCity(w, a.capital)?.pos ?? pos(a.capital), sub: sim.subPos ?? subCity(w, a.sub)?.pos ?? pos(a.sub), sub2: sim.subCapital2 ? sim.subPos2 ?? subCity(w, sim.subCapital2)?.pos ?? pos(sim.subCapital2) : null, palace: sim.palace?.pos ?? pos(a.palace) };
   }
   /** Stage 41 #8: what this relocation's line is called: 国道0号 (the first), or the next special symbol of the game (A号 ...). `done` = after it was opened (the symbol just used) */
-  road0Name(): string { const sim = this.sim; if (!sim?.special41) return "国道0号"; if (this.spMode === "extend" && this.spSym) return `${specialFullName(this.spSym)}の延長`; const sym = nextSpecial(sim) ?? "0"; return sym === "0" || sym === "1" ? "国道0号" : specialFullName(sym); }
+  road0Name(): string { const sim = this.sim; if (!sim?.special41) return "国道0号"; if (this.spMode === "extend" && this.spSym) return `${specialFullName(this.spSym)}の延長`; if (this.spMode === "branch" && this.spSym) { const n = nextSpecial(sim); return n ? `${specialFullName(n)}(${specialFullName(this.spSym)}の支線)` : `${specialFullName(this.spSym)}の支線`; } const sym = nextSpecial(sim) ?? "0"; return sym === "0" || sym === "1" ? "国道0号" : specialFullName(sym); }
   /** Stage 41 #8: at a relocation the player may build the next special route (a line, or a loop when the line comes back to the capital) or EXTEND one that exists */
-  spMode: "new" | "extend" = "new"; spSym: string | null = null;
-  setSpMode(mode: "new" | "extend", sym: string | null = null) { this.spMode = mode; this.spSym = sym; delete this.cerDraft.kokudo0; this.cerSel = null; this.renderRoads(); this.buildUI(); }
+  spMode: "new" | "extend" | "branch" = "new"; spSym: string | null = null;
+  setSpMode(mode: "new" | "extend" | "branch", sym: string | null = null) { this.spMode = mode; this.spSym = sym; delete this.cerDraft.kokudo0; this.cerSel = null; this.renderRoads(); this.buildUI(); }
   road0Told = false; e22: Choice2200 | null = null; e22Pick: "capital" | "sub" | "sub2" | "palace" | null = null;
   startE22Map(role: "capital" | "sub" | "sub2" | "palace") { { const d = this.e22, pf = d?.[role === "sub" ? "sub" : role], ps = d ? (role === "capital" ? d.capitalPos : role === "sub" ? d.subPos : role === "sub2" ? d.subPos2 : d.palacePos) : null; if (pf) this.centerOnPref(pf, ps ?? null); } this.e22Pick = role; this.seatPick = null; this.r.seatPending = null; this.tool = "seatpick"; this.sheet = null; this.buildSheet(); this.buildToolbar(); this.render(); }
   endE22Map() { this.e22Pick = null; this.seatPick = null; this.r.seatPending = null; if (this.tool === "seatpick") this.tool = "view"; this.sheet = "e2200"; this.buildSheet(); this.buildToolbar(); this.render(); }
@@ -762,7 +765,7 @@ export class App {
     if (!keep && this.e22) { this.rwSnap = JSON.stringify(sim); this.rwDraft = JSON.parse(JSON.stringify(this.e22)); void putRaw(this.saveKey + ":relocsnap", { n: sim.e2200.n, year: sim.e2200.year, json: this.rwSnap, draft: this.rwDraft }); }   // (Stage 35: kept apart from the game's own save, so 戻る works even after a reload)
     const ch = keep ? null : this.e22 ?? null, w0 = this.world, moved = apply2200(sim, ch, false, (pref) => w0?.cities.find((c) => c.pref === pref && c.kind === "capital")?.pos ?? null); this.e22 = null; closeRadio();
     if (moved) { const w = this.ensureWorld(); if (w) { adoptWorld(sim, w); if (this.runner) this.runner.w = w; if (ch && !ch.palacePos) placePalace(sim, w); } }   // (Stage 27: the world was rebuilt: the palace follows its prefecture's new 県庁所在地)
-    this.sheet = null; this.rwStage = (sim.e2200?.state as string) === "road0" ? 2 : 0; this.rwSkip = false; this.buildSheet(); if ((sim.e2200?.state as string) === "road0") this.toast("国道0号を描けます(新首都と新副首都を結ぶ。既存の道・旧道・廃道を優先して使います)");
+    this.sheet = null; this.rwStage = (sim.e2200?.state as string) === "road0" ? 2 : 0; this.rwSkip = false; this.buildSheet(); if ((sim.e2200?.state as string) === "road0") this.toast("特殊号線を描けます(新首都と新副首都を結ぶ。既存の道・旧道・廃道を優先して使います)");
     this.renderRoads(); this.render(); this.buildUI(); void this.persist(true);
     if ((sim.e2200?.state as string) === "done") void this.takeCheckpoint();   // (Stage 29: 今のまま ends the event here: the save after it is taken now, not when the clock next starts a year)
   }
@@ -773,7 +776,7 @@ export class App {
   rwNext() { this.rwStage = 1; this.buildSheet(); }
   rwSkipRoad() { this.rwSkip = true; this.rwReview(true); }
   rwReview(skipped = false) {
-    if (this.sim?.e2200?.state !== "road0") return; const d0 = this.cerDraft.kokudo0; if (!skipped && !d0?.prev.ok) { this.toast("国道0号を描いて✓が付いてから進んでください"); return; }
+    if (this.sim?.e2200?.state !== "road0") return; const d0 = this.cerDraft.kokudo0; if (!skipped && !d0?.prev.ok) { this.toast("特殊号線を描いて✓が付いてから進んでください"); return; }
     if (!skipped) this.rwSkip = false; this.rwStage = 3; this.tool = "view"; this.sheet = "rwreview"; this.buildSheet(); this.buildUI(); this.render();
   }
   async rwBack() {
@@ -787,7 +790,7 @@ export class App {
   private async rwRollback() {
     const sim = this.sim; if (!sim || sim.e2200?.state !== "road0") return; let json = this.rwSnap, draft = this.rwDraft;
     if (!json) { const raw = await getRaw(this.saveKey + ":relocsnap"); try { const j = raw ? JSON.parse(raw) : null; if (j && j.n === sim.e2200.n && j.year === sim.e2200.year && typeof j.json === "string") { json = j.json; draft = j.draft ?? null; } } catch { /* no snapshot */ } }
-    if (!json) { this.toast("この状態からは遷都の選び直しができません(国道0号を作るか、見送って確定してください)"); return; }
+    if (!json) { this.toast("この状態からは遷都の選び直しができません(特殊号線を作るか、見送って確定してください)"); return; }
     this.runner?.settle(); const back = JSON.parse(json) as SimState; if (back.e2200?.state !== "pending") { this.toast("遷都の選び直しができませんでした"); return; }
     this.sim = back; this.e22 = draft; delete this.cerDraft.kokudo0; this.rwSkip = false; this.rwStage = 1; this.e22Pick = null; const w = this.ensureWorld();
     if (w && this.runner) this.runner = new SimRunner(back, w);
@@ -801,6 +804,10 @@ export class App {
     if (skip) { close2200(sim); delete this.cerDraft.kokudo0; this.tool = "view"; this.buildUI(); this.renderRoads(); void this.persist(true); void this.takeCheckpoint(); return; }
     const d = this.cerDraft.kokudo0; if (!d?.prev.ok) return; this.runner?.settle();
     const nm = this.road0Name(), done = () => { this.spMode = "new"; this.spSym = null; };
+    if (sim.special41 && (d.prev as ExtPreview & { branch?: true }).branch && this.spSym) {   // Stage 44 (7): a branch: the next symbol, a route of its own from the chosen one
+      const b = performBranch(sim, w, this.spSym, d.pts); const r = b.routeId ? sim.routes[b.routeId] : null; if (!b.ok || !r) { this.toast(`分岐できませんでした: ${b.reason}`); return; }
+      close2200(sim, { routeId: r.id, reusedKm: 0, restoredKm: 0, newKm: b.newKm, costBu: 0, spurs: 0 }); delete this.cerDraft.kokudo0; this.tool = "view"; done(); this.toast(`${specialFullName(b.sym!)}が開通(${specialFullName((r as typeof r & { branchOf?: string }).branchOf ?? "")}の支線・新設${b.newKm}km)`); this.renderRoads(); this.buildUI(); void this.persist(true); void this.takeCheckpoint(); return;
+    }
     if (sim.special41 && (d.prev as ExtPreview).ext) {   // an extension: no new symbol, and no need for the previous route to be complete
       const x = performExtension(sim, w, d.prev as ExtPreview), r = specialRoutes(sim)[(d.prev as ExtPreview).sym]; if (!x.ok || !r) { this.toast(`延長できませんでした: ${x.reason}`); return; }
       close2200(sim, { routeId: r.id, reusedKm: x.reusedKm, restoredKm: 0, newKm: x.newKm, costBu: 0, spurs: 0 }); delete this.cerDraft.kokudo0; this.tool = "view"; done(); this.toast(`${nm}が開通(転用${x.reusedKm}km・新設${x.newKm}km${x.loop ? "・環状になりました" : ""})`); this.renderRoads(); this.buildUI(); void this.persist(true); void this.takeCheckpoint(); return;
@@ -854,6 +861,9 @@ export class App {
     if (!d.strokes.length && !d.past.length && !d.redo.length) { delete this.cerDraft[kind]; this.saveCer(); return; }
     if (!d.strokes.length) { d.pts = []; d.prev = { ok: false, reasons: ["線がありません。描いてください"], cells: [], path: [], lengthKm: 0, passes: [], maxGradePct: 0, endName: "" }; this.saveCer(); return; }
     d.pts = d.strokes.flat(); const st = seatsOf(this.s);
+    if (kind === "kokudo0" && this.sim?.special41 && this.spMode === "branch" && this.spSym) {   // Stage 44 (7): a branch -- the next special route, starting on the chosen one (tried on a copy; the reason when it cannot be made)
+      const p = previewExtension(this.sim, w, this.spSym, d.pts, { snapKm: snapKmFor(this.r.view.zoom) }); if (p.ok) { const t = applyBranch(JSON.parse(JSON.stringify(this.sim)) as SimState, w, this.spSym, d.pts); if (!t.ok) { p.ok = false; p.reasons = [t.reason]; } else p.note = `${specialFullName(t.sym!)}・${specialFullName(this.spSym)}の支線${t.crossings ? `・橋/トンネル${t.crossings}か所` : ""}`; }
+      (p as ExtPreview & { branch?: true }).branch = true; d.prev = p; this.saveCer(); return; }
     if (kind === "kokudo0" && this.sim?.special41 && this.spMode === "extend" && this.spSym) {   // Stage 41 #8: an extension of an existing special route (tried on a copy: a line that breaks the one-stroke rule is refused here, with the reason)
       const p = previewExtension(this.sim, w, this.spSym, d.pts, { snapKm: snapKmFor(this.r.view.zoom) }); if (p.ok) { const c = checkExtension(this.sim, w, p); if (!c.ok) { p.ok = false; p.reasons = [c.reason]; } else p.note = c.loop ? "環状になります" : p.closes ? "路線に戻ってつながります" : ""; } d.prev = p; return; }
     if (kind === "kokudo0" && this.sim) { const sim0 = this.sim, ends = [d.pts[0], d.pts[d.pts.length - 1]].filter(Boolean), subFor = sim0.subCapital2 && ends.length ? [sim0.subCapital, sim0.subCapital2].map((p) => ({ p, c: p ? subCity(w, p) : null })).filter((x) => x.c).sort((a, b) => Math.min(...ends.map((q) => Math.hypot(a.c!.pos[0] - q[0], a.c!.pos[1] - q[1]))) - Math.min(...ends.map((q) => Math.hypot(b.c!.pos[0] - q[0], b.c!.pos[1] - q[1]))))[0]?.p : sim0.subCapital;   /* Stage 36 M3: with two sub-capitals 国道0号 runs from the capital to whichever of them the line was drawn to */
@@ -927,7 +937,7 @@ export class App {
   ffYears(n: number) { if (!this.sim || !this.world) return; this.runner?.settle(); advance(this.sim, this.world, 12 * n); this.renderRoads(); this.status(); this.buildUI(); }
   /** Issue #88-4: 「10年ごと」 -- faster than x20. Every month is still computed in full, in the same order (the same game as at any other speed: nothing is approximated); what is left out is the waiting and the redrawing between decades.
    *  It stops by itself wherever the game waits for the player (a policy window, an era change, a relocation -- in the automatic modes those are decided as always and kept as 判断直前 save points) and goes on after the choice. Not saved with the game: a reload starts at x20. */
-  turbo = false; turboMonths = 0; private lastTurboDraw = 0;
+  turbo = false; turboMonths = 0; private lastTurboDraw = 0; /** Issue #92 (A): the pending decision the sheet last showed */ private shownPending = "";
   setTurbo(on: boolean) { if (!this.sim) return; this.turbo = on; if (!on) this.r.setQuiet(false); if (on && this.sim.speed === 0) this.sim.speed = 20; this.acc = 0; this.lastTick = performance.now(); this.buildUI(); }
   setSpeed(n: 0 | 1 | 5 | 20) { if (!this.sim) return; this.turbo = false; this.r.setQuiet(false); this.sim.speed = n; this.acc = 0; this.lastTick = performance.now(); this.persist(); this.buildUI(); }
   /** Real-time clock: only while this page is visible. Tab hidden or app closed = no simulation; return = capped catch-up. */
@@ -936,9 +946,9 @@ export class App {
     if (run && !run.gate) run.gate = (sm) => checkpointDue(sm) !== null;   // Stage 26: the clock stops at a year boundary that owes a checkpoint
     this.rwSync();
     if (sim?.e2200?.state === "pending" && this.sheet !== "e2200" && !this.e22Pick && !document.getElementById("rw-root")) { this.sheet = "e2200"; this.buildSheet(); this.status(); this.toast(`${sim.e2200.year}年: 遷都と復興の時です(時間は止まっています)`); this.road0Told = false; }
-    else if (sim?.e2200?.state === "road0" && !this.road0Told) { this.road0Told = true; this.toast("国道0号を描いて開通させるか、見送るかを選んでください(時間は止まっています)"); }   // Stage 24: choosing the era and seats is not the end of the event
-    else if (sim?.kaigen?.pending && this.sheet !== "kaigen") { this.sheet = "kaigen"; this.buildSheet(); this.toast("改元の時です。元号を選んでください(時間は止まっています)"); }
-    else if (sim?.policy?.pending && this.sheet !== "policy") { this.sheet = "policy"; this.buildSheet(); this.toast("10年ごとの政策介入の機会です(時間は止まっています)"); }
+    else if (sim?.e2200?.state === "road0" && !this.road0Told) { this.road0Told = true; this.toast("特殊号線を描いて開通させるか、見送るかを選んでください(時間は止まっています)"); }   // Stage 24: choosing the era and seats is not the end of the event
+    else if (sim?.kaigen?.pending && (this.sheet !== "kaigen" || this.shownPending !== "k" + sim.kaigen.pending.year)) { this.shownPending = "k" + sim.kaigen.pending.year; this.sheet = "kaigen"; this.buildSheet(); this.toast("改元の時です。元号を選んでください(時間は止まっています)"); }
+    else if (sim?.policy?.pending && (this.sheet !== "policy" || this.shownPending !== "p" + sim.policy.pending.year)) { this.shownPending = "p" + sim.policy.pending.year; this.sheet = "policy"; this.buildSheet(); this.toast("10年ごとの政策介入の機会です(時間は止まっています)"); }   // Issue #92 (A): the window opens at once even when the 介入 sheet was already on screen (switching to 介入優先 is done there) -- before, the sheet kept its old page and nothing seemed to happen until it was tapped again
     if (!sim || !w || !run || !sim.ceremonyDone || sim.speed === 0 || document.hidden || this.catching || this.s.step < 5 || sim.policy?.pending || sim.kaigen?.pending || waiting2200(sim)) { this.lastTick = now; this.r.setQuiet(false); return; }   // (Stage 43: whenever the game waits, the map is drawn live again)
     if (run.waiting) { this.lastTick = now; if (!this.cpBusy) void this.takeCheckpoint(); return; }
     const dt = Math.min(250, Math.max(0, now - this.lastTick)); this.lastTick = now;
@@ -1170,6 +1180,28 @@ export class App {
     { const notes = this.creationNotes(); if (notes.length) tb.append(h("div", { class: "grp", id: "terrain-notes", role: "status" }, h("small", { class: "tag", id: "terrain-notes-text" }, "⚠ " + notes.map((r) => this.creationMessage(r)).join(" / ")), ...(notes.some((r) => r.status.startsWith("gone")) ? [h("button", { id: "notes-clear", type: "button", onclick: () => this.clearGoneCreations() }, "片付ける")] : []))); }
     const errs = this.issues.filter((i) => i.severity === "error" && (i.step === "features")); if (errs.length) tb.append(h("div", { class: "note badc", id: "edit-errors" }, errs.slice(0, 2).map((e) => e.msg).join(" / ")));
   }
+  /** Stage 44 (5, 6, 7): the special-route step of a relocation as ONE compact panel, about the size of 国道1号's: a heading 「特殊号線を作りますか」, the choice
+   *  新しく作る / 延長 / 分岐 with the target route when one exists (the target is shown on the map as its green opening-ceremony line), then 描く / ↶ / 描き直す, then
+   *  ‹ 戻る / 見送る / 最終確認 ›. No speed buttons (time is stopped until it is decided), no legend / map buttons (they are on the dock and the layer window). The screen
+   *  calls it 特殊号線; inside the game the routes keep their own numbers and symbols (国道0号 stays 国道0号). */
+  private buildSpecialPanel(tb: HTMLElement) {
+    const sim = this.sim!, d0 = this.cerDraft.kokudo0, nat0 = d0?.prev as NatPreview | undefined;
+    tb.append(h("div", { class: "note sp44-head", id: "sp44-head", role: "status" }, h("b", {}, "特殊号線を作りますか"), h("small", {}, " 遷都 3/4・時間は止まっています")));
+    if (sim.special41) {
+      const have = specialRoutes(sim), gate = canBuildNext(sim), existing = SPECIAL_SYMS.filter((sym) => have[sym]?.active), row = h("div", { class: "grp", id: "sp-row" });
+      row.append(this.tbtn(`新規: ${gate.sym ? specialFullName(gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
+      if (existing.length) row.append(this.tbtn("分岐", this.spMode === "branch", () => this.setSpMode("branch", this.spSym && have[this.spSym]?.active ? this.spSym : existing[existing.length - 1]), "sp-mode-branch"));
+      tb.append(row);
+      if (existing.length) { const tr = h("div", { class: "grp", id: "sp-targets" }); for (const sym of existing) tr.append(this.tbtn(`${this.spMode === "branch" ? "分岐元" : "延長"}: ${specialOfficialOf(sym)}`, this.spMode !== "new" && this.spSym === sym, () => this.setSpMode(this.spMode === "branch" ? "branch" : "extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym))); tb.append(tr); }
+      tb.append(h("div", { class: "note", id: "sp-help" }, this.spMode === "extend" ? "延長: 緑の線(この路線)の端か途中から描きます。戻ると環状。" + (sim.s44 ? "海は橋・トンネル(技術の1.5倍まで)で渡れます。" : "") : this.spMode === "branch" ? "分岐: 緑の線(分岐元)の途中から描きます。新しい記号の別路線になります。" : gate.ok ? "新規: 首都と副首都を通るように描きます。首都へ戻ると環状。" : `新規は作れません: ${gate.reason}`));
+    }
+    const g0 = h("div", { class: "grp", id: "road0-row" });
+    g0.append(this.tbtn(`${this.road0Name()}を描く` + (d0 ? (d0.prev.ok ? " 済" : " 要修正") : ""), this.tool === "cer-kokudo0", () => this.setTool("cer-kokudo0"), "tool-cer-kokudo0"));
+    if (d0) g0.append(h("button", { id: "road0-undo", type: "button", disabled: !d0.past.length, onclick: () => this.cerUndo("kokudo0") }, "↶"), h("button", { id: "road0-restart", type: "button", onclick: () => this.cerRestart("kokudo0") }, "描き直す"));
+    tb.append(g0);
+    if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}` : `✗ ${d0.prev.reasons[0] ?? ""}`));
+    if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", hidden: true }, "遷都 3/4  特殊号線"), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "road0-skip", type: "button", onclick: () => this.rwSkipRoad() }, "見送る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));
+  }
   /** Stage 30A: [list ▾] [−] ×1.0 [＋] [標準] for the selected range. */
   private rangeControls(): HTMLElement[] {
     const id = this.rangeSel, d = id ? rangeById(id) : null, m = id ? rangeFactor(this.s.rangeEdits, id) : 1;
@@ -1313,6 +1345,7 @@ export class App {
       this.buildCerControls(tb, true);
       return;
     }
+    if (this.real && this.sim.e2200?.state === "road0") { this.buildSpecialPanel(tb); return; }   // Stage 44 (5, 6, 7): the special-route step is one small panel of its own (no speed buttons: time is stopped)
     // Stage 43 (E1): the speed panel folds away. Folded, only a small chip remains at the bottom left, showing the speed (or 停止中) -- one tap opens the panel again. The state is remembered on this phone.
     { const sp0 = this.sim.speed, now = sp0 === 0 ? "⏸ 停止中" : this.turbo ? "▶ 10年⏩" : `▶ ×${sp0}`, busy = this.sim.e2200?.state === "road0" || this.tool !== "view";
       const open = this.toolsOpen || busy, chip = h("button", { id: "speed-chip", type: "button", class: "mode" + (open ? " on" : ""), "aria-expanded": open ? "true" : "false", "aria-label": open ? "速度パネルをたたむ" : "速度パネルを開く", onclick: () => this.setToolsOpen(!this.toolsOpen) }, open ? "▼" : `${now} ▲`);
@@ -1406,7 +1439,8 @@ export class App {
     };
     // 地形
     const terrainKeys = LAYER_KEYS.filter((k) => k !== "cities");
-    group("terrain", "地形", terrainKeys.map((k) => row("layer-" + k, LAYER_LABELS[k], L[k], (v) => this.store.set((s) => { s.layers[k] = v; if (!s.layersSet?.includes(k)) s.layersSet = [...(s.layersSet ?? []), k]; }))));
+    group("terrain", "地形", [...terrainKeys.map((k) => row("layer-" + k, LAYER_LABELS[k], L[k], (v) => this.store.set((s) => { s.layers[k] = v; if (!s.layersSet?.includes(k)) s.layersSet = [...(s.layersSet ?? []), k]; }))),
+      row("layer-islandNames", "島名", L.islandNames !== false, (v) => this.store.set((s) => { s.layers.islandNames = v; if (!s.layersSet?.includes("islandNames")) s.layersSet = [...(s.layersSet ?? []), "islandNames"]; }))]);   // Stage 44 (2): the islands' names, apart from the city names
     // 交通 (eight rows)
     const roadRow = (id: string, label: string, keys: string[], kind: Kind) => row(id, label, L.roads && !keys.every(hid), (v) => { if (v && !L.roads) { this.store.set((s) => { s.layers.roads = true; }); setHide(["k:road", "k:hwy"].filter((k) => !keys.includes(k)), true); } setHide(keys, !v); refresh(); }, lineSample(kind));
     const railRow = (id: string, label: string, keys: string[], kind: Kind) => row(id, label, (L.rail ?? true) && !keys.every(hid), (v) => { if (v && L.rail === false) { this.store.set((s) => { s.layers.rail = true; }); setHide(["k:rail", "k:hsr", "k:maglev"].filter((k) => !keys.includes(k)), true); } setHide(keys, !v); refresh(); }, lineSample(kind));
@@ -1419,7 +1453,10 @@ export class App {
       h("small", { class: "lnote" }, "状態(道路・鉄道)"),
       stRow("lr-s-planned", "計画・工事中・中断", ["st:concept", "st:planned", "st:building", "st:suspended"]), stRow("lr-s-unbuilt", "未成", ["st:unbuilt"]), stRow("lr-s-lost", "廃線・廃道(閉鎖・遺構)", ["st:closed", "st:lost"]),
       row("layer-plans", LAYER_LABELS.plans ?? "建設計画・未成線", L.plans, (v) => this.store.set((s) => { s.layers.plans = v; })),
-      h("small", { class: "lnote" }, "空港・港があっても、路線がなければ線は出ません。国際線は地図に描かず、路線帳にあります。"),
+      h("small", { class: "lnote" }, "国際線(地図の外へ。線の先に行き先の名前)"),
+      row("layer-intl", "国際線(すべて)", L.intl !== false, (v) => this.store.set((s) => { s.layers.intl = v; if (!s.layersSet?.includes("intl")) s.layersSet = [...(s.layersSet ?? []), "intl"]; })),
+      ...(L.intl !== false ? ([["road", "国際線・道路"], ["rail", "国際線・鉄道"], ["air", "国際線・空路"], ["sea", "国際線・海路"]] as const).map(([k, label]) => stRow("lr-intl-" + k, label, ["intl:" + k])) : []),   // Stage 44 (14): each mode on its own; switching off hides only the drawing
+      h("small", { class: "lnote" }, "空港・港があっても、路線がなければ線は出ません。国際線は地図の外へ向かう線と行き先の名前で示します(下の「国際線」)。"),
     ]);
     const setLayer = (k: string, v: boolean) => this.store.set((s) => { (s.layers as Record<string, boolean>)[k] = v; if (!s.layersSet?.includes(k)) s.layersSet = [...(s.layersSet ?? []), k]; });
     // その他
