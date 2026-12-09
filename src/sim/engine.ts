@@ -60,6 +60,7 @@ import { facCost, planYearGen } from "./planning";
 import { seedInitialNetworkGen } from "./seed";
 import { ERA, FU_PREFS, GRADE_LABEL, GRADE_MODE, KIND_LABEL, NICK_LABEL, SIM_VERSION, modeOf, monthToYM, setActiveEra, setActiveTimeline, ymLabel, type Grade, type RouteEdgeRef, type Settlement, type SimEdge, type SimProject, type SimRoute, type SimState } from "./types";
 import { cellDistKm, type World } from "./world";
+import { repay46 } from "./special46";
 
 export const MONTHS_PER_YEAR_X1_MS = 60000;       // x1: one real minute is one game year
 export const MS_PER_MONTH_X1 = MONTHS_PER_YEAR_X1_MS / 12;
@@ -150,7 +151,8 @@ export function* createSimGen(w: World, mapHash: string, terrainHash: string, se
   if (opts.stage3 && opts.start1800 && firstCand) sim.trunk42 = true;   // Stage 42: railway trunk duty; terrain / city populations remain unchanged
   if (opts.stage3 && opts.start1800 && firstCand) sim.s43 = true;
   if (opts.stage3 && opts.start1800 && firstCand) { sim.s45 = true; if (firstCand.stance === "shoka") { sim.jnr45 = true; const j = sim.operators.jnr; if (j) { j.since = sim.startYear; j.note = "国有の鉄道(架空史: 鉄道重視で始まった国。1800年の国鉄1号線は馬車が引く石の案内路から)"; } } }   // Stage 45: rail-priority planner scale (new 1800 games); a game STARTED rail-first builds its special lines as 国鉄 railways (fixed for the whole game)
-  if (opts.stage3 && opts.start1800 && firstCand) sim.s44 = true;   // Stage 44: special-route crossings (x1.5), the road-priority deep-sea rule, international links (new 1800 games only)   // Stage 43: policy-shaped fixed links, mountain corridors, airport dispersion (new 1800 games only; older saves keep their rules)
+  if (opts.stage3 && opts.start1800 && firstCand) sim.s44 = true;
+  if (opts.stage3 && opts.start1800 && firstCand) sim.s46 = true;   // Stage 46 (Issue #103): the relaxed special-line rules and parallel bridges / tunnels (new 1800 games only)   // Stage 44: special-route crossings (x1.5), the road-priority deep-sea rule, international links (new 1800 games only)   // Stage 43: policy-shaped fixed links, mountain corridors, airport dispersion (new 1800 games only; older saves keep their rules)
   if (e86 && sim.kaigen) { sim.kaigen.era86 = true; const f = sim.kaigen.eras[0]; f.yomi = e86.yomi; f.o86 = e86.origin; f.of = firstEraCands().length; f.picked = firstEraCands().findIndex((c) => c.name === e86.name); }   // Stage 41 #8: the special-route rules (special41.ts) for every new game; a game saved before keeps the old rule
   if (firstCand) { const cap = sim.capital ?? DEFAULT_CAPITAL; sim.roles = computeRoles(w, cap, sim.subCapital ?? (cap === DEFAULT_SUB ? DEFAULT_CAPITAL : DEFAULT_SUB), prefOfSeat(sim.palace?.pref) ?? DEFAULT_PALACE, opts.pop15 !== false, sim.subCapital2); }
   if (firstCand) { sim.econ = true; if (opts.seats14 !== false) sim.seats14 = true; if (opts.pop15 !== false) sim.pop15 = true; }   if (w.townIds) sim.towns16 = [...w.townIds]; if (w.g34new) sim.rec34 = { sites: [], log: [...w.g34new.log], done: [...w.g34new.done] }; if (w.islets) { sim.isl20 = true; if (w.t.isletVersion === 3) sim.isl36 = true; if (w.t.isletVersion === 2 || w.t.isletVersion === 3) { sim.isl22 = true; sim.sea22 = true; sim.tier23 = newTier23(); } } if (w.moves20 && opts.moves) sim.moves20 = opts.moves.map((m) => ({ pref: m.pref, pos: [m.pos[0], m.pos[1]] as Vec, by: m.by }));   // Stage 12 (the land economy), Stage 14 (the seats head the city order); seats14: false keeps a Stage 13 game
@@ -455,6 +457,7 @@ function* monthlyGen(sim: SimState, w: World): Generator<void> {
   const total = sim.stage3 ? Bfull * (1 + RAIL_BUDGET_SCALE) * sim.dials.growth : Bfull, B = sim.stage3 ? total * sim.dials.roadShare * sim.dials.austerity : Bfull;
   sim.macro.budgetBu = Math.round(total * 1e4) / 1e4;
   const regional = B * (1 - NATIONAL_POOL); let pool = B * NATIONAL_POOL, need = 0, funded = 0;
+  if (sim.cer46Debt) pool = repay46(sim, pool);   // Stage 46: the special line opened at once is paid for first (the other national works wait their turn)
   // maintenance region by region, busiest roads first; each region has its own purse
   const byRegion = new Map<string, SimEdge[]>();
   for (const e of Object.values(sim.edges)) if ((e.state === "open" || e.state === "dormant") && e.built >= 1 && modeOf(e) === "road" && e.facility !== "ferry") (byRegion.get(e.region) ?? byRegion.set(e.region, []).get(e.region)!).push(e);

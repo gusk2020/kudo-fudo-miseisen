@@ -87,6 +87,8 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   if (raw.s43 !== undefined && raw.s43 !== true) delete raw.s43;   // Stage 43
   if (raw.s44 !== undefined && raw.s44 !== true) delete raw.s44;   // Stage 44
   for (const k of ["s45", "jnr45"] as const) if (raw[k] !== undefined && raw[k] !== true) delete raw[k];   // Stage 45
+  if (raw.s46 !== undefined && raw.s46 !== true) delete raw.s46;   // Stage 46
+  if (raw.cer46Debt !== undefined && !(typeof raw.cer46Debt === "number" && Number.isFinite(raw.cer46Debt) && raw.cer46Debt >= 0 && raw.cer46Debt <= 400)) delete raw.cer46Debt;   // (an owed bill out of range is dropped, never paid twice)
   if (raw.track45 !== undefined && ![0, 1, 2].includes(raw.track45)) delete raw.track45;
   for (const e of Object.values<any>(raw.edges)) if (e.horse45 !== undefined && !(raw.jnr45 && (e.horse45 === 0 || e.horse45 === 1) && e.mode === "rail")) delete e.horse45;   // (only a rail-first game has horse-drawn sections)
   if (raw.intl44 !== undefined && (typeof raw.intl44 !== "object" || raw.intl44 === null || !Array.isArray((raw.intl44 as { links?: unknown }).links))) delete raw.intl44;   // Stage 44: international links (a malformed record is dropped, never guessed)
