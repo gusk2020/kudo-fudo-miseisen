@@ -1,10 +1,20 @@
 # Stage 45 trial — independent playtest at /stage45/: prepared, NOT published
 
-## Status: PREPARED ONLY
-Publishing needs the owner's explicit permission **for Stage 45** (a permission given for Stage 44 is not reused). Nothing here has been run against the live site except read-only GETs.
-Not permitted and not done: merge to main, Draft → Ready, force-push, Pages deployment, deleting any save.
+## Status: PUBLISHED 2026-12-09 (independent trial at /stage45/)
+- Permission: the owner's conditional permission for Stage 45 only ("Stage 45の独立試遊版について、CI・保存隔離・既存版の不変性などの安全検査が全件成功した場合に限り公開を許可します。追加の許可確認は不要です。").
+- Gate before publishing (all passed): PR #102 head `9cb74b7` -- CI test (push) 147889001220 success, CI test (PR) 147889034209 success, package 147889000797 success (live vs record 52/0, the four older sites rebuilt byte for byte 0 problems, five-site isolation 43/43, Stage 43 17/17, Stage 44 16/16, Stage 45 9/9). Save compatibility (`tools/compat-check.mjs`, local): Stage 41 `9e0a8c8` -> Stage 45 16/16, Stage 44 `4043f28` -> Stage 45 16/16. (An earlier head `44cfa95`, same code, had a one-tap timing miss in tap67 on CI; its re-run passed -- see PR #102.)
+- Frozen branch: `claude/release-pages-stage45trial-9cb74b7`, head `a724975` (only `.github/workflows/pages.yml` differs from `9cb74b7`).
+- Before record: `tools/stage45-post-verify.sh before` -- 58 live files, 0 different from their record; `/stage45/` 404.
+- Deploy: "Pages" run **48279725860** (workflow_dispatch on the frozen branch): build (guards inside: 52/0, 0 problems, 73 files, isolation 43/43, 17/17, 16/16, 9/9) success, deploy success, finished 2026-12-09T10:21Z.
+- After, all against https://gusk2020.github.io:
+  - `tools/stage45-post-verify.sh after`: Stage 41 + /stage42/ + /stage43/ + /stage44/ and their records, 58 files, **0 changed**; `/stage45/` 200; whole site equal to `/stage45/deployed-sha256.txt` (65 files); problems 0.
+  - HTTP: `/`, `/stage42/`, `/stage43/`, `/stage44/`, `/stage45/` all 200; each opened at 412x915, no page or console errors.
+  - `tools/isolation-check3.mjs --origin ... --with44 --with45`: **43/43**.
+  - `tools/stage45-trial-check.mjs --origin ...`: **9/9**; `tools/stage44-trial-check.mjs --origin ... --trial stage45/`: **16/16**; `tools/stage43-trial-check.mjs --origin ... --trial stage45/`: **17/17**.
+- Not done (not permitted): merge to main, PR #102 Ready, force-push, deleting any save.
+- Not verified: the Pixel 7a (touch, speed, heat, real GPU).
 
-## Layout after a publication (one origin, five paths, five storage names)
+## Layout after publication (one origin, five paths, five storage names)
 
 | path | what | built from | storage |
 | --- | --- | --- | --- |
@@ -12,7 +22,7 @@ Not permitted and not done: merge to main, Draft → Ready, force-push, Pages de
 | `/kudo-fudo-miseisen/stage42/` | Stage 42 trial | `2fc9922dc4297238efa32f79dce4247aeedae466` | `kfm-stage1-stage42trial`, `kfm-stage42trial.*` |
 | `/kudo-fudo-miseisen/stage43/` | Stage 43 trial | `f53218bf5ee8dbf3b2fb399f0e7fee231ed6465e` | `kfm-stage1-stage43trial`, `kfm-stage43trial.*` |
 | `/kudo-fudo-miseisen/stage44/` | Stage 44 trial | `4043f2850387553dae6d593cc9d51f001b9ad8d4` | `kfm-stage1-stage44trial`, `kfm-stage44trial.*` |
-| `/kudo-fudo-miseisen/stage45/` | **Stage 45 trial (new)** | a frozen release branch (`VITE_SAVE_NS=stage45trial`) | `kfm-stage1-stage45trial`, `kfm-stage45trial.*` |
+| `/kudo-fudo-miseisen/stage45/` | **Stage 45 trial (new)** | `claude/release-pages-stage45trial-9cb74b7` head `a724975` (`VITE_SAVE_NS=stage45trial`) | `kfm-stage1-stage45trial`, `kfm-stage45trial.*` |
 
 The Stage 45 trial starts a new game; it cannot see Stage 41–44 saves, and they cannot see its.
 

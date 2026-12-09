@@ -1,4 +1,4 @@
-# Stage 45 — five fixes (Draft; not published)
+# Stage 45 — five fixes (Draft PR #102; published as an independent trial at /stage45/)
 
 Branch `claude/s45-rail`, based on PR #101 head `4e98548` (`claude/s44-overhaul`). PR #93 (Fuji population suppression) is NOT adopted. Stage 41 (root) and the published trials `/stage42/`–`/stage44/`, their saves and `main` are untouched.
 
@@ -66,3 +66,6 @@ Track stages keep the line: when rail technology advances, every 国鉄 special 
 
 ## Resume point
 If work stops here: the branch `claude/s45-rail` holds everything; the Draft PR lists CI. Next steps would be the publication in `docs/STAGE45-PUBLISH-RUNBOOK.md`, **only with the owner's explicit permission for Stage 45**.
+
+## Published 2026-12-09
+Independent trial at https://gusk2020.github.io/kudo-fudo-miseisen/stage45/ (storage names `stage45trial`), Pages run 48279725860 from `claude/release-pages-stage45trial-9cb74b7` (`a724975`). Stage 41 / 42 / 43 / 44 byte-identical after the deploy (58 files, 0 changed); isolation 43/43, Stage 45 check 9/9, Stage 44 check 16/16 and Stage 43 check 17/17 on /stage45/. Details and rollback: `docs/STAGE45-PUBLISH-RUNBOOK.md`. Pixel 7a not checked.
