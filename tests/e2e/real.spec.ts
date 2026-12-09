@@ -963,7 +963,7 @@ test("Stage 26: 凡例は新幹線・リニアが1項目で劣化段階を出さ
   await page.click("#dock-ledger"); await page.click("#led-graph"); expect(await page.locator("#atlas-slider").count()).toBe(0); expect(errs).toEqual([]);
 });
 
-test("Stage 26: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る", async ({ page }) => {
+test("Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る", async ({ page }) => {
   test.setTimeout(400000); await page.setViewportSize({ width: 360, height: 740 }); page.on("dialog", (d) => void d.accept());
   const errs = watchErrors(page); await startReal(page);
   const menu = () => page.evaluate(() => { const a = (window as any).__kfm; if (a.sheet !== "menu") a.openSheet("menu"); else a.buildSheet(); });   // (openSheet on the open sheet would close it)
@@ -976,25 +976,26 @@ test("Stage 26: 自動セーブポイント(50年ごと・遷都の直前)は①
   await menuHas("#cp-2000-50y");
   const m = (await app(page, "a => a.sim.month")) as number; await page.waitForFunction((m0) => (window as any).__kfm.sim.month > (m0 as number), m, { timeout: 60000 });   // the clock went on after the checkpoint
   await jump(2100); await page.waitForFunction(() => (window as any).__kfm.sim.e2200?.state === "pending", null, { timeout: 90000 }); await page.waitForSelector("#e22-box");
-  expect(await app(page, "a => a.sim.e2200.n")).toBe(0); expect(await app(page, "a => a.sim.cp?.reloc ?? 0")).toBe(0);   // Stage 27: nothing is saved before or in the middle of the event
-  await page.waitForTimeout(1500); expect(await page.evaluate(() => (window as any).__kfm.sim.cp?.reloc ?? 0)).toBe(0);
+  expect(await app(page, "a => a.sim.e2200.n")).toBe(0); await page.waitForFunction(() => (window as any).__kfm.sim.cp?.reloc === 1, null, { timeout: 60000 });   // Stage 27: nothing is saved before or in the middle of the event
+  expect(await app(page, "a => [a.sim.e2200.state, a.sim.cp.y50]")).toEqual(["pending", 2100]); await page.waitForSelector("#e22-box");   // Stage 45: the save is taken as the event opens, before anything is chosen (2100 is a 50-year mark too: one save). (The menu cannot be shown while the event is open: the list is checked below)
   expect(await page.isVisible("#status")).toBe(false);   // Stage 31: the ordinary information line is put away while the event is open
   const bg0 = await app(page, "a => a.bg"); await page.click("#e22-bg"); expect(await app(page, "a => a.bg")).not.toBe(bg0); await page.waitForSelector("#e22-box");   // the map can be switched during the event; the sheet stays
   await page.click("#e22-era-1"); await page.click("#e22-next"); await page.selectOption("#e22-sel-palace", "JP-04"); await page.click("#e22-decide");
-  expect(await app(page, "a => a.sim.e2200.state")).toBe("road0"); expect(await app(page, "a => a.sim.cp?.reloc ?? 0")).toBe(0);   // 国道0号 is still to be built or given up
+  expect(await app(page, "a => a.sim.e2200.state")).toBe("road0"); expect(await app(page, "a => a.sim.cp?.reloc ?? 0")).toBe(1);   // 国道0号 is still to be built or given up
   const palace = (await app(page, "a => { const w = a.world, p = a.sim.palace, c = w.cities.find((x) => x.pref === p.pref && x.kind === 'capital'); return { pref: p.pref, dx: Math.hypot(p.pos[0] - c.pos[0], p.pos[1] - c.pos[1]), marker: a.r.seatOverride ? Math.hypot(a.r.seatOverride.palace[0] - c.pos[0], a.r.seatOverride.palace[1] - c.pos[1]) : -1 }; }")) as { pref: string; dx: number; marker: number };
   expect(palace.pref).toBe("JP-04"); expect(palace.dx).toBeLessThan(1e-6); expect(palace.marker).toBeLessThan(1e-6);   // the palace really stands in the new prefecture (sim and map marker)
-  await page.click("#road0-skip"); await page.click("#rw-confirm"); await page.waitForFunction(() => (window as any).__kfm.sim.cp?.reloc === 1, null, { timeout: 90000 });
+  await page.click("#road0-skip"); await page.click("#rw-confirm"); await page.waitForFunction(() => (window as any).__kfm.sim.e2200?.state === "done", null, { timeout: 90000 });
   await page.evaluate(() => { const a = (window as any).__kfm; a.sim.policy.mode = "auto"; a.sim.policy.pending = null; if (a.sheet === "policy") { a.sheet = null; a.buildSheet(); } });   // (the 2100 policy window that opened under 放置中のみ自動 is closed here: left open, its sheet would keep replacing the menu)
   expect(await page.isVisible("#status")).toBe(true);   // (the event is over: the line is back)
-  await menuHas("#cp-2100-reloc"); expect(await page.textContent("#cp-2100-reloc")).toContain("遷都の直後"); expect(await page.locator("#cp-2100-50y").count()).toBe(0);   // 2200 is also a 50-year mark: one save, taken after the event
+  await menuHas("#cp-2100-reloc"); expect(await page.textContent("#cp-2100-reloc")).toContain("遷都の直前"); expect(await page.locator("#cp-2100-reloc").count()).toBe(1);   // no second save after the event
   expect(await page.textContent("#slot-1 .slot-text")).toBe(slot1);   // the numbered slot is untouched
   await page.evaluate(async () => { await (window as any).__kfm.persist(true); });   /* the game is written before the reload: a slower machine would otherwise reload an older save, whose checkpoint list is filtered by another identity */
   await page.reload(); await page.waitForFunction(() => (window as any).__kfm?.sim, null, { timeout: 90000 }); await menuHas("#cp-2100-reloc"); await menuHas("#cp-2000-50y");
-  // the checkpoint taken after the 2200 event: loading it gives the world with the choices made, and nothing is asked again
+  // Stage 45: the checkpoint taken before the event: loading it brings the event back with nothing chosen (the old seats), and choosing again works; it is not saved twice
   await menuHas("#cp-2100-reloc"); await page.evaluate(() => { (window as any).__kfm.sim.__old = true; }); await page.click("#cp-2100-reloc .cp-load"); await page.waitForFunction(() => { const a = (window as any).__kfm; return a.sim && !a.sim.__old; }, null, { timeout: 90000 });
-  expect(await app(page, "a => [a.sim.e2200.state, a.sim.e2200.n, a.sim.palace.pref, a.sim.cp.reloc]")).toEqual(["done", 0, "JP-04", 1]);
-  const m2 = (await app(page, "a => a.sim.month")) as number; await page.evaluate(() => { (window as any).__kfm.sim.policy.pending = null; (window as any).__kfm.sim.policy.mode = "auto"; (window as any).__kfm.sim.speed = 20; });   /* (the checkpoint was taken with the 2100 policy window open: it is closed here so the clock can run) */ await page.waitForFunction((m0) => (window as any).__kfm.sim.month > (m0 as number), m2, { timeout: 60000 }); expect(await app(page, "a => a.sim.e2200.state")).toBe("done");   // it plays on; no event opens again
+  expect(await app(page, "a => [a.sim.e2200.state, a.sim.e2200.n, a.sim.palace.pref === 'JP-04', a.sim.cp.reloc, (a.sim.e2200hist ?? []).length]")).toEqual(["pending", 0, false, 1, 0]);
+  await page.waitForSelector("#e22-box"); await page.click("#e22-keep"); expect(await app(page, "a => a.sim.e2200.state")).toBe("done");   // this time: 今のまま
+  const m2 = (await app(page, "a => a.sim.month")) as number; await page.evaluate(() => { (window as any).__kfm.sim.policy.pending = null; (window as any).__kfm.sim.policy.mode = "auto"; (window as any).__kfm.sim.speed = 20; }); await page.waitForFunction((m0) => (window as any).__kfm.sim.month > (m0 as number), m2, { timeout: 60000 }); expect(await app(page, "a => [a.sim.e2200.state, (a.sim.e2200hist ?? []).length, a.sim.palace.pref === 'JP-04']")).toEqual(["done", 0, false]);   // it plays on; no event opens again, and the first attempt's palace is not there
   await page.evaluate(() => { (window as any).__kfm.sim.speed = 0; }); await menuHas("#cp-2000-50y");   /* (the clock is stopped and the menu opened again: a sheet that a passing policy window put on screen must not be what the click waits on) */
   await page.evaluate(() => { (window as any).__kfm.sim.__old = true; }); await page.click("#cp-2000-50y .cp-load"); await page.waitForFunction(() => { const a = (window as any).__kfm; return a.sim && !a.sim.__old; }, null, { timeout: 90000 }); expect(await app(page, "a => a.sim.startYear + Math.floor(a.sim.month / 12) <= 2001 && !a.sim.e2200")).toBe(true);   // (a game from the 2000 checkpoint, before the relocation event)
   expect(await app(page, "a => a.sim.cp.y50")).toBe(2000); await menuHas("#cp-2000-50y"); expect(await page.locator("#cp-2000-50y").count()).toBe(1);   // loading did not make another
@@ -1075,7 +1076,7 @@ for (const [mode, speed] of [["priority", 20], ["idleAuto", 1]] as const) {   //
     expect(await app(page, "a => [a.sim.e2200.year, a.sim.e2200.n, Math.floor(a.sim.startYear + a.sim.month / 12)]")).toEqual([2100, 0, 2100]);   // it opened AT 2100, not after it
     const m = (await app(page, "a => a.sim.month")) as number; await page.waitForTimeout(2500); expect(await app(page, "a => a.sim.month")).toBe(m);   // and the clock waits, whatever the mode
     await page.waitForSelector("#e22-box"); await page.click("#e22-keep"); expect(await app(page, "a => a.sim.e2200.state")).toBe("done");
-    await page.waitForFunction(() => (window as any).__kfm.sim.cp?.reloc === 1, null, { timeout: 60000 });   // the save after the event is taken at once
+    await page.waitForFunction(() => (window as any).__kfm.sim.cp?.reloc === 1, null, { timeout: 60000 });   // (Stage 45: the save was taken when the event opened)
     await run(2248); await page.waitForFunction(() => (window as any).__kfm.sim.e2200?.n === 1 && (window as any).__kfm.sim.e2200.state === "pending", null, { timeout: 120000 });
     expect(await app(page, "a => a.sim.e2200.year")).toBe(2250); expect(await app(page, "a => a.sim.e2200hist.length")).toBe(1);
     expect(errs).toEqual([]);

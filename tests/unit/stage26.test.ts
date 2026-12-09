@@ -24,19 +24,38 @@ describe("Stage 26: when a checkpoint is due", () => {
     sim.month = (2050 - 1950) * 12; expect(checkpointDue(sim)?.year).toBe(2050); markCheckpoint(sim, checkpointDue(sim)!);
     sim.month = (2160 - 1950) * 12; expect(checkpointDue(sim)).toEqual({ kind: "50y", year: 2160 }); sim.ceremonyDone = false; expect(checkpointDue(sim)).toBeNull();
   });
-  it("Stage 27: just AFTER each relocation event (2200, 2350, 2500, 2650) -- never before, never in the middle; one save where it is also a 50-year mark; none again after loading it", () => {
+  it("Stage 45: just BEFORE each relocation event (2200, 2350, 2500, 2650) -- the event open, nothing chosen; never in the middle; one save where it is also a 50-year mark; none again after loading it", () => {
     const sim: any = stub(2199, { cp: { y50: 2150, reloc: 0 } }); expect(checkpointDue(sim)).toBeNull();
-    sim.month = (2200 - 1950) * 12; expect(checkpointDue(sim)).toBeNull();   // the event is about to open: not now (a 50-year mark waits for it too)
-    sim.e2200 = { state: "pending", year: 2200, n: 0 }; expect(checkpointDue(sim)).toBeNull(); sim.e2200.state = "road0"; expect(checkpointDue(sim)).toBeNull();   // open: nothing in the middle
-    sim.e2200.state = "done"; const d = checkpointDue(sim)!; expect(d).toEqual({ kind: "reloc", year: 2200, n: 1 }); markCheckpoint(sim, d); expect(sim.cp).toEqual({ y50: 2200, reloc: 1 }); expect(checkpointDue(sim)).toBeNull();   // (2200 is a 50-year mark too: one save)
-    const loaded = JSON.parse(JSON.stringify(sim)); expect(checkpointDue(loaded)).toBeNull();   // a game restored from it goes on: the choices are made
+    sim.month = (2200 - 1950) * 12; expect(checkpointDue(sim)).toBeNull();   // the event is about to open: not yet (a 50-year mark waits for it too)
+    sim.e2200 = { state: "pending", year: 2200, n: 0 }; const d = checkpointDue(sim)!; expect(d).toEqual({ kind: "reloc", year: 2200, n: 1, pre: true }); markCheckpoint(sim, d); expect(sim.cp).toEqual({ y50: 2200, reloc: 1 }); expect(checkpointDue(sim)).toBeNull();   // (2200 is a 50-year mark too: one save)
+    const loaded = JSON.parse(JSON.stringify(sim)); expect(checkpointDue(loaded)).toBeNull(); expect(loaded.e2200.state).toBe("pending");   // a game restored from it asks for the choices again, and does not save again
+    sim.e2200.state = "road0"; expect(checkpointDue(sim)).toBeNull(); sim.e2200.state = "done"; expect(checkpointDue(sim)).toBeNull();   // nothing in the middle, nothing after
     for (const [y, n] of [[2350, 2], [2500, 3], [2650, 4]] as const) {
       sim.month = (y - 1950) * 12; sim.e2200 = undefined; sim.e2200hist = Array.from({ length: n - 1 }, () => ({ state: "done", year: y - 150 })); expect(checkpointDue(sim)).toBeNull();   // the next event is due, not yet open
-      sim.e2200 = { state: "done", year: y, n: n - 1 }; sim.e2200hist = Array.from({ length: n - 1 }, () => ({ state: "done" })); const dd = checkpointDue(sim)!; expect(dd).toEqual({ kind: "reloc", year: y, n }); markCheckpoint(sim, dd); expect(checkpointDue(sim)).toBeNull();
+      sim.e2200 = { state: "pending", year: y, n: n - 1 }; const dd = checkpointDue(sim)!; expect(dd).toEqual({ kind: "reloc", year: y, n, pre: true }); markCheckpoint(sim, dd); expect(checkpointDue(sim)).toBeNull();
+      sim.e2200.state = "done"; expect(checkpointDue(sim)).toBeNull();
     }
-    const old: any = stub(2350, { e2200: { state: "done", year: 2200 } }); expect(checkpointDue(old)).toEqual({ kind: "reloc", year: 2200, n: 1 });   // a save from before the repeat existed: its finished event gets its checkpoint once
+    // games saved before Stage 45: an event that finished without its save still gets one, once, after it (as Stage 27 did)
+    const old: any = stub(2350, { e2200: { state: "done", year: 2200 } }); expect(checkpointDue(old)).toEqual({ kind: "reloc", year: 2200, n: 1 });
     const keep: any = stub(2200, { e2200: { state: "done", kept: true, year: 2200, n: 0 }, cp: { y50: 2150, reloc: 0 } }); expect(checkpointDue(keep)).toEqual({ kind: "reloc", year: 2200, n: 1 });   // 現状維持 is a decision too
+    const mid: any = stub(2200, { e2200: { state: "road0", year: 2200, n: 0 }, cp: { y50: 2150, reloc: 0 } }); expect(checkpointDue(mid)).toBeNull();   // an old game saved in the middle: nothing until it is over
     const y50: any = stub(2250, { cp: { y50: 2200, reloc: 1 }, e2200: { state: "done", year: 2200, n: 0 } }); expect(checkpointDue(y50)).toEqual({ kind: "50y", year: 2250 });
+  });
+  it("Stage 45: just BEFORE an era change the player decides; it does not stand for a 50-year mark; once per era change", () => {
+    const sim: any = stub(2019, { cp: { y50: 2000, reloc: 0 } }); sim.kaigen = { eras: [], pending: { year: 2019, cands: [] } };
+    const d = checkpointDue(sim)!; expect(d).toEqual({ kind: "decision", dk: "kaigen", year: 2019, pre: true }); markCheckpoint(sim, d); expect(sim.cp).toEqual({ y50: 2000, reloc: 0, kg: 2019 }); expect(checkpointDue(sim)).toBeNull();
+    expect(checkpointDue(JSON.parse(JSON.stringify(sim)))).toBeNull();   // loading it brings the era change back, not another save
+    sim.kaigen.pending = null; sim.month = (2050 - 1950) * 12; expect(checkpointDue(sim)).toEqual({ kind: "50y", year: 2050 }); markCheckpoint(sim, checkpointDue(sim)!);
+    sim.kaigen.pending = { year: 2050, cands: [] }; const k2 = checkpointDue(sim)!; expect(k2).toEqual({ kind: "decision", dk: "kaigen", year: 2050, pre: true }); markCheckpoint(sim, k2); expect(sim.cp).toEqual({ y50: 2050, reloc: 0, kg: 2050 });   // an era change on a 50-year mark: both, 50-year first
+    // same year as a relocation (an 1800 game: the era is chosen inside the relocation; any era change left that year comes after it)
+    const both: any = stub(2200, { cp: { y50: 2150, reloc: 0 }, e2200: { state: "pending", year: 2200, n: 0 } }); both.kaigen = { eras: [], pending: null };
+    const r1 = checkpointDue(both)!; expect(r1.kind).toBe("reloc"); markCheckpoint(both, r1); both.e2200.state = "done"; both.kaigen.pending = { year: 2200, cands: [] };
+    const r2 = checkpointDue(both)!; expect(r2).toEqual({ kind: "decision", dk: "kaigen", year: 2200, pre: true }); markCheckpoint(both, r2); expect(checkpointDue(both)).toBeNull(); expect(both.cp).toEqual({ y50: 2200, reloc: 1, kg: 2200 });
+  });
+  it("Stage 45: the 判断直前 saves are pruned per decision kind (era changes are not pushed out by policy windows)", () => {
+    const dec = (y: number, dk: "kaigen" | "policy") => ({ key: `${CP_PREFIX}${y}:decision:${dk}`, year: y, kind: "decision" as const, dk, bytes: 10, gz: false, savedAt: y, capital: "a", sub: "b" });
+    const es = [dec(2019, "kaigen"), dec(2049, "kaigen"), dec(2079, "kaigen"), dec(2109, "kaigen"), ...[2100, 2110, 2120, 2130, 2140].map((y) => dec(y, "policy"))];
+    expect(planPrune(es).sort()).toEqual([`${CP_PREFIX}2019:decision:kaigen`, `${CP_PREFIX}2100:decision:policy`, `${CP_PREFIX}2110:decision:policy`].sort());
   });
 });
 
@@ -110,11 +129,15 @@ describe("Stage 26: a checkpoint is a complete save; the game goes on from it ex
     advance(sim, w, 30); advance(rest, w, 30); expect(rest.month).toBe(sim.month); expect(rest.rngState).toBe(sim.rngState); expect(JSON.stringify(rest)).toBe(JSON.stringify(sim));
     expect((sim as unknown as { snaps?: unknown }).snaps).toBeUndefined();
   }, 600000);
-  it("Stage 27: a checkpoint taken after the 2200 event restores into the world with its choices made: no event asks again, seats, palace, era history and 国道0号 are as they were", async () => {
+  it("Stage 27/45: a checkpoint taken before the 2200 event lets the choices be made again; the running game after it restores into the world with its choices made: no event asks again, seats, palace, era history and 国道0号 are as they were", async () => {
     const r = run14({ seed: 5, until: 1952, islets: true }), { sim, w } = r; sim.relocFirst = 2200; sim.month = (E2200_YEAR - sim.startYear) * 12; sim.policy!.mode = "idleAuto"; sim.kaigen!.next = 2230; sim.kaigen!.pending = null;
-    expect(checkpointDue(sim)).toBeNull(); stepMonth(sim, w); expect(sim.e2200?.state).toBe("pending"); expect(checkpointDue(sim)).toBeNull();
+    expect(checkpointDue(sim)).toBeNull(); stepMonth(sim, w); expect(sim.e2200?.state).toBe("pending");
+    const pre = checkpointDue(sim)!; expect(pre).toEqual({ kind: "reloc", year: 2200, n: 1, pre: true }); markCheckpoint(sim, pre); const preJson = JSON.stringify(makeSave(realState(1), sim));   // Stage 45: the save is taken with the event open
+    const back = sanitizeSim(JSON.parse(preJson).sim).sim!; finishMigration(back, w); expect(back.e2200?.state).toBe("pending"); expect(waiting2200(back)).toBe(true); expect(checkpointDue(back)).toBeNull(); expect(back.capital).toBe(sim.capital);   // loading it: the choices are asked again, no second save
+    stepMonth(back, w); expect(back.e2200?.state).toBe("pending"); expect(back.e2200hist ?? []).toEqual([]);   // the clock does not move and the event is not opened twice
+    apply2200(back, { era: 0, stance: "shoka", coast: "pacific", focus: "disperse", capital: "JP-27", sub: "JP-01", palace: "JP-27" }, false, (p) => w.cities.find((c) => c.pref === p && c.kind === "capital")?.pos ?? null); close2200(back); expect([back.capital, back.e2200?.stance]).toEqual(["JP-27", "shoka"]);   // a different choice from the same save
     apply2200(sim, { era: 1, stance: "heisei", coast: "neutral", focus: "concentrate", capital: "JP-40", sub: "JP-04", palace: "JP-04" }, false, (p) => w.cities.find((c) => c.pref === p && c.kind === "capital")?.pos ?? null); expect(checkpointDue(sim)).toBeNull();   // road0 is still open
-    close2200(sim); const d = checkpointDue(sim)!; expect(d).toEqual({ kind: "reloc", year: 2200, n: 1 }); markCheckpoint(sim, d); const json = JSON.stringify(makeSave(realState(1), sim));
+    close2200(sim); expect(checkpointDue(sim)).toBeNull(); const json = JSON.stringify(makeSave(realState(1), sim));   // (and nothing after it: the save was the one before)
     const rest = sanitizeSim(JSON.parse(json).sim).sim!; finishMigration(rest, w); expect(checkpointDue(rest)).toBeNull(); expect(rest.e2200?.state).toBe("done"); expect(waiting2200(rest)).toBe(false);
     expect([rest.capital, rest.subCapital, rest.palace?.pref]).toEqual(["JP-40", "JP-04", "JP-04"]); const seat = w.cities.find((c) => c.pref === "JP-04" && c.kind === "capital")!; expect(rest.palace!.pos).toEqual(seat.pos);   // the palace stands where its prefecture's 県庁所在地 is
     for (const g of [sim, rest]) { stepMonth(g, w); expect(g.e2200?.state).toBe("done"); expect(g.e2200hist ?? []).toEqual([]); }   // no second event, nothing asked again

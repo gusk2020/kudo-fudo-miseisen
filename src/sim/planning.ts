@@ -14,6 +14,7 @@ import { buildIndex, facilitySplit, layPath, newId, nodeAtCell, stepKey } from "
 import { HARD_ROCK_M, crossingEase, facilityCostMult, isWaterTunnel, techAt, waterTechAt } from "./tech";
 import { accessDeficit, ev, projLabel, rand, yearOf } from "./engine";
 import { CAPACITY, RAIL_CAPACITY as RAIL_CAP, edgeSpeed, type Analysis } from "./demand";
+import { trackCapK } from "./track45";
 const edgeKmh = (e: SimEdge) => edgeSpeed(e);
 import { KIND_LABEL, modeOf, type Operator, type ProjectKind, type SimEdge, type SimProject, type SimState, type Standard } from "./types";
 import { corridorFull } from "./corridor43";
@@ -175,6 +176,14 @@ export function planConvert(sim: SimState, y: number) {
 }
 export const MAX_RAIL_PATHFINDS = 5;
 /**
+ * Stage 45: a rail-first era (鉄道重視) in a game made with `sim.s45` (new 1800 games). Measured in the owner's 2338 playtest (initial and current policy both 鉄道重視): road 65,820 km against rail 8,161 km --
+ * the policy's money went to the railway's pot, but the railway planner took at most one or two new lines a year and three at a time, from five route searches, while the road planner ran in every
+ * prefecture every year. These widen the railway planner's own quotas (not the money: every line is still paid for out of the rail purse and built at the same cost and speed) and let shorter city pairs
+ * and pairs that only a ROAD serves well count as unserved by rail. Roads are untouched: they keep growing for regional traffic.
+ */
+export const RAIL_FIRST45 = { extraNew: 2, extraLive: 4, extraUp: 1, extraLocal: 4, extraLocalYear: 2, extraPathfinds: 9, minPairKm: 20, maxPairKm: 320, svcMax: 0.8 } as const;
+export const railFirst45 = (sim: SimState): boolean => !!sim.s45 && sim.kaigen?.eras[sim.kaigen.eras.length - 1]?.stance === "shoka";
+/**
  * Stage 40 (Issue #66): a new line that failed the technology check (a stretch of range only a tunnel longer than the year's technology could cross) is not tried again for RAIL_RETRY_YEARS. Without this the same top-ranked, still
  * unbuildable corridors took every one of the MAX_RAIL_PATHFINDS tries of every year, so buildable lines further down the list were never reached (measured in a 鉄道重視 1800 game: 3-4 technology failures a year, no new line for 40 years).
  * Only 1800-start games (rules1800) use it: a 1950 start is left exactly as it was.
@@ -192,10 +201,11 @@ const baseName = (n: string) => n.replace(/市$/, "");
 export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): Generator<void> {
   if (sim.rules1800 && !mayScheduleServiceFor(sim, "rail", y)) return;   // Stage 36: no public railway before 1830 (1810-29 is experiments only)
   trunkRailFerry(sim, w, y);   // Stage 42: a train ferry across the strait once both shores' lines reach it
-  const dl = sim.dials, legs = trunkRailLegs(sim, w, y), leg = legs[0]; if (dl.railBuild < 0.05 && !leg) return;   // (Stage 42: the trunk duty is not switched off by the policy)
+  const dl = sim.dials, legs = trunkRailLegs(sim, w, y), leg = legs[0]; if (dl.railBuild < 0.05 && !leg) return;
+  const rf = railFirst45(sim), RF = rf ? RAIL_FIRST45 : null;   // Stage 45: a rail-first era (new 1800 games) builds the railway at the scale of a policy, not of a sideline   // (Stage 42: the trunk duty is not switched off by the policy)
   const live = Object.values(sim.projects).filter((p) => modeOf(p) === "rail" && (p.status === "concept" || p.status === "planned" || p.status === "building" || p.status === "suspended"));
-  const liveNew = live.filter((p) => p.kind === "new" && !p.reason.startsWith(LOCAL_TAG)).length, liveUp = live.filter((p) => p.kind !== "new").length, maxNew = 1 + Math.round(dl.railBuild * 2), maxUp = 2 + Math.round(dl.railBuild * 2);
-  if (!leg && liveNew >= maxNew && liveUp >= maxUp && live.filter((p) => p.reason.startsWith(LOCAL_TAG)).length >= 1 + Math.round(dl.railBuild * 3)) return;
+  const liveNew = live.filter((p) => p.kind === "new" && !p.reason.startsWith(LOCAL_TAG)).length, liveUp = live.filter((p) => p.kind !== "new").length, maxNew = 1 + Math.round(dl.railBuild * 2) + (RF?.extraLive ?? 0), maxUp = 2 + Math.round(dl.railBuild * 2) + (RF?.extraUp ?? 0);
+  if (!leg && liveNew >= maxNew && liveUp >= maxUp && live.filter((p) => p.reason.startsWith(LOCAL_TAG)).length >= 1 + Math.round(dl.railBuild * 3) + (RF?.extraLocal ?? 0)) return;
   const busy = new Set(live.flatMap((p) => p.edgeIds)), nc = w.cities.length, cands: (Cand & { op?: string; std?: Standard })[] = [];
   const rail18 = stance18(sim) !== null;   // Stage 18: 海路重視 / 空路重視 hold railway building back
   const rcr = reconOf(sim) ? { y, meanCore: reconMeanCore(sim, w) } : undefined, favMemo = new Map<string, boolean>(), favRegion = (r: string) => { let v = favMemo.get(r); if (v === undefined) { v = !!rcr && reconRegionLean(sim, w, r, rcr.meanCore) >= FAVOURED_LEAN; favMemo.set(r, v); } return v; };
@@ -207,8 +217,8 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
   }
   const dens = (c: { pop: number }) => c.pop, rdef = accessDeficit(w, an), rc = reconOf(sim) ? { y, meanCore: reconMeanCore(sim, w) } : undefined;
   for (let i = 0; i < nc; i++) for (let j = i + 1; j < nc; j++) {
-    const a = w.cities[i], b = w.cities[j]; if (a.island !== b.island) continue; const d = dist(a.pos, b.pos); if (d < 40 || d > 260) continue;
-    const tt = an.TT[i * nc + j], tr = an.T[i * nc + j], railSvc = isFinite(tt) ? Math.min(1, d / (tt * 60)) : 0, roadSvc = isFinite(tr) ? Math.min(1, d / (tr * 40)) : 0, svc = Math.max(railSvc, roadSvc * competeWeight(dl, "road")); if (svc > 0.65) continue;
+    const a = w.cities[i], b = w.cities[j]; if (a.island !== b.island) continue; const d = dist(a.pos, b.pos); if (d < (RF?.minPairKm ?? 40) || d > (RF?.maxPairKm ?? 260)) continue;
+    const tt = an.TT[i * nc + j], tr = an.T[i * nc + j], railSvc = isFinite(tt) ? Math.min(1, d / (tt * 60)) : 0, roadSvc = isFinite(tr) ? Math.min(1, d / (tr * 40)) : 0, svc = Math.max(railSvc, rf ? Math.min(railSvc + 0.3, roadSvc * competeWeight(dl, "road")) : roadSvc * competeWeight(dl, "road")); if (svc > (RF?.svcMax ?? 0.65)) continue;   // (Stage 45: in a rail-first era a good ROAD does not make a railway unnecessary; only rail service does)
     const pa = dens(sim.cities[a.id]), pb = dens(sim.cities[b.id]), unmet = (Math.pow(pa * pb, 0.65) / Math.pow(d, 1.25)) * (1 - svc) * 1e-3;
     const big = Math.min(pa, pb) > 400000, std: Standard = dl.hsr > 0.45 && y >= 1955 && big && d >= 120 ? "highgrade" : y >= 1960 ? "standard" : "rural";
     const cf = corridorFactor(sim, w, rdef, i, j, rc);
@@ -239,15 +249,15 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
   for (const lg of legs) cands.push({ score: TRUNK_SCORE, kind: "new", a: lg.a, b: lg.b, std: y >= 1960 ? "standard" : "rural", reason: lg.reason });   // Stage 42: the capital / sub-capital railway, whatever the policy (ordinary checks below)
   cands.sort((p, q) => q.score - p.score || (p.kind < q.kind ? -1 : 1) || (p.a ?? 0) - (q.a ?? 0) || (p.b ?? 0) - (q.b ?? 0) || (p.fromCell ?? 0) - (q.fromCell ?? 0));
   if ((globalThis as any).__DBG) console.log(y, "cands", cands.filter(c => c.kind === "new").length, cands.slice(0, 5).map(c => c.kind + ":" + c.score.toFixed(2)), "live", live.length, "liveNew", liveNew, "maxNew", maxNew, "up", liveUp, maxUp);
-  let made = 0, pf = MAX_RAIL_PATHFINDS, nNew = 0, nUp = 0, nLocal = 0; const liveLocal = live.filter((p) => p.reason.startsWith(LOCAL_TAG)).length, maxLocal = 1 + Math.round(dl.railBuild * 3); const wantNew = dl.railBuild > 0.9 ? 2 : 1, wantUp = Math.max(1, Math.round(0.3 + 1.2 * dl.railBuild));
+  let made = 0, pf = MAX_RAIL_PATHFINDS + (RF?.extraPathfinds ?? 0), nNew = 0, nUp = 0, nLocal = 0; const liveLocal = live.filter((p) => p.reason.startsWith(LOCAL_TAG)).length, maxLocal = 1 + Math.round(dl.railBuild * 3) + (RF?.extraLocal ?? 0); const wantNew = (dl.railBuild > 0.9 ? 2 : 1) + (RF?.extraNew ?? 0), wantUp = Math.max(1, Math.round(0.3 + 1.2 * dl.railBuild)) + (RF?.extraUp ?? 0), wantLocal = 1 + (RF?.extraLocalYear ?? 0);
   // Stage 16: the policy's own trunk upgrades have a turn of their own (one a year, two at a time), or the jammed Pacific belt's never-ending list of congested lines takes every turn there is
   const livePol = live.filter((p) => p.kind !== "new" && p.reason.includes("復興方針")).length; let nPol = 0;
-  const ranked = [...cands.filter((c) => c.kind === "new" && !c.local).slice(0, 25), ...cands.filter((c) => c.local).slice(0, 8), ...cands.filter((c) => c.kind !== "new" && !c.pol).slice(0, 12), ...cands.filter((c) => c.pol).slice(0, 6)].sort((p, q) => q.score - p.score);
+  const ranked = [...cands.filter((c) => c.kind === "new" && !c.local).slice(0, 25 + (RF ? 15 : 0)), ...cands.filter((c) => c.local).slice(0, 8 + (RF ? 12 : 0)), ...cands.filter((c) => c.kind !== "new" && !c.pol).slice(0, 12), ...cands.filter((c) => c.pol).slice(0, 6)].sort((p, q) => q.score - p.score);
   for (const c of ranked) {
-    if (nNew >= wantNew && nUp >= wantUp && nLocal >= 1) break;
+    if (nNew >= wantNew && nUp >= wantUp && nLocal >= wantLocal) break;
     if (c.score < 0.25) break;
     if (c.pol) { if (nPol >= 1 || livePol + nPol >= 2) continue; }
-    else if (c.local) { if (nLocal >= 1 || liveLocal + nLocal >= maxLocal) continue; }
+    else if (c.local) { if (nLocal >= wantLocal || liveLocal + nLocal >= maxLocal) continue; }
     else if (c.reason.startsWith(TRUNK_TAG)) { /* Stage 42: the trunk leg has a turn of its own (one leg at a time, trunk42.ts) */ }
     else if (c.kind === "new" ? nNew >= wantNew || liveNew + nNew >= maxNew : nUp >= wantUp || liveUp + nUp >= maxUp) continue;   // new lines and upgrades each get their own quota, so upgrades cannot crowd out new lines for ever
     if (c.edge && (c.kind === "electrify" || c.kind === "restore")) {
@@ -277,7 +287,7 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
     }
   }
 }
-const RAIL_CAPACITY_OF = (e: SimEdge) => RAIL_CAP[e.standard];
+const RAIL_CAPACITY_OF = (e: SimEdge) => RAIL_CAP[e.standard] * trackCapK(e);
 function tryPlan(sim: SimState, w: World, c: Cand, region: string, purse: number, spend: () => boolean, canSpend: () => boolean, y: number): boolean {
   const std: Standard = y >= 1965 ? "standard" : "rural";
   if (c.kind === "upgrade" && c.edge) { const e = c.edge, cost = e.lengthKm * 0.5; if (cost > purse) return false; const p = createProject(sim, "upgrade", region, e.a, e.b, [e.id], [{ edgeId: e.id, dir: 1 }], cost, c.reason, c.score); ev(sim, "project", `舗装化計画: ${projLabel(sim, p)}(${KIND_LABEL.upgrade})`, c.reason, { project: p.id, edge: e.id }); return true; }

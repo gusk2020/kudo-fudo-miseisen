@@ -1,7 +1,9 @@
 /**
  * Stage 26: 自動セーブポイント. In place of the year-by-year snapshots and the look-at-a-past-year view (gone), the game writes a COMPLETE save at a few fixed moments:
  *   - every 50 years (2000, 2050, ...), at the first year boundary on or after the multiple;
- *   - just AFTER each 150-year relocation event (2200, 2350, ...) -- seats, era name and policy decided, 国道0号 built or given up -- when that is also a 50-year mark it is one save, not two.
+ *   - Stage 45: just BEFORE each relocation event (2200, 2350, ... / 1900, 2000, ... in an 1800 game) -- the event open, nothing chosen yet -- so loading it lets the player choose the era, policy, seats and special line again;
+ *     when that is also a 50-year mark it is one save, not two. (Stage 27-44 took it just AFTER the event; such saves stay listed and loadable, labelled 直後.)
+ *   - Stage 45: just BEFORE each era change the player decides (kind "decision", dk "kaigen": the same rolling set as Stage 41's 判断直前 saves, kept per decision kind).
  * A checkpoint is an ordinary save (map, whole simulation: random state, event state, era history, seats, network, people), so loading one continues the game exactly as it would have gone on from there.
  * They live under their own keys, apart from the numbered slots and the running autosave, and are pruned by a fixed rule (below): this file touches nothing else.
  * Pure logic plus a small storage interface (the app plugs in IndexedDB, a test plugs in a Map).
@@ -13,9 +15,9 @@ import type { SimState } from "./types";
 export const CP_EVERY_YEARS = 50, CP_MAX_COUNT = 8, CP_MAX_BYTES = 48 * 1024 * 1024;
 export const CP_PREFIX = "s3:cp:", CP_INDEX = "s3:cp:index";
 export type CpKind = "50y" | "reloc" | "decision";   // Stage 41: "decision" = just BEFORE a decision the game took by itself (decision41.ts)
-export const CP_DECISION_MAX = 3;   // per world: only the latest few are kept (policy windows come every 10 years)
-export interface CpDue { kind: CpKind; year: number; /** for "decision": which decision (kaigen / policy / reloc) */ dk?: "kaigen" | "policy" | "reloc"; /** for "reloc": the number of the event just finished (1-based) */ n?: number }
-export interface CpEntry { /** Stage 30A: the world and timeline this save belongs to (absent = taken before Stage 30A, origin unknown) */ wid?: string; tl?: string; /** 2 = taken after the relocation event (Stage 27); absent = taken just before it (Stage 26) */ v?: number; key: string; year: number; kind: CpKind; dk?: "kaigen" | "policy" | "reloc"; n?: number; bytes: number; gz: boolean; savedAt: number; capital: string; sub: string }
+export const CP_DECISION_MAX = 3;   // per world and per decision kind (Stage 45: era changes, policy windows and relocations each keep their latest few, so ten-yearly policy windows never push an era change out)
+export interface CpDue { /** Stage 45: taken with the decision still open (a relocation before its choices) */ pre?: boolean; kind: CpKind; year: number; /** for "decision": which decision (kaigen / policy / reloc) */ dk?: "kaigen" | "policy" | "reloc"; /** for "reloc": the number of the event just finished (1-based) */ n?: number }
+export interface CpEntry { /** Stage 30A: the world and timeline this save belongs to (absent = taken before Stage 30A, origin unknown) */ wid?: string; tl?: string; /** 3 = taken with the decision still open (Stage 45); 2 = taken after the relocation event (Stage 27-44); absent = taken just before it (Stage 26) */ v?: number; key: string; year: number; kind: CpKind; dk?: "kaigen" | "policy" | "reloc"; n?: number; bytes: number; gz: boolean; savedAt: number; capital: string; sub: string }
 export interface CpStore { put(key: string, data: Uint8Array | string): Promise<void>; get(key: string): Promise<Uint8Array | string | undefined>; del(key: string): Promise<void>; keys(): Promise<string[]> }
 
 /**
@@ -25,16 +27,21 @@ export interface CpStore { put(key: string, data: Uint8Array | string): Promise<
  */
 export function checkpointDue(sim: SimState): CpDue | null {
   if (!sim.ceremonyDone || sim.month % 12 !== 0) return null;
-  const n = eventsOpened(sim), e = sim.e2200;
-  if (e && e.state === "done" && (sim.cp?.reloc ?? 0) < n) return { kind: "reloc", year: e.year, n };
-  if (e && e.state !== "done") return null;     // an event is open: nothing is saved in the middle of it
+  const n = eventsOpened(sim), e = sim.e2200, done = sim.cp?.reloc ?? 0;
+  if (e && e.state === "pending" && done < n) return { kind: "reloc", year: e.year, n, pre: true };   // Stage 45: the event has just opened, nothing is chosen: the save is taken now (before)
+  if (e && e.state === "done" && done < n) return { kind: "reloc", year: e.year, n };   // an event that opened before Stage 45 and never had its save: taken after it, once, as before
+  if (e && e.state !== "done") return null;     // in the middle of an event (choices applied, the special line still open): nothing is saved
+  const kp = sim.kaigen?.pending; if (kp) return (sim.cp?.kg ?? -1) < kp.year ? { kind: "decision", dk: "kaigen", year: kp.year, pre: true } : null;   // Stage 45: an era change waiting for the player
   if (due2200(sim)) return null;                // an event is about to open (the 50-year save waits for it)
   const y = yearOf(sim), mark = Math.floor(y / CP_EVERY_YEARS) * CP_EVERY_YEARS;
   if (mark > (sim.cp?.y50 ?? Math.floor(sim.startYear / CP_EVERY_YEARS) * CP_EVERY_YEARS)) return { kind: "50y", year: y };
   return null;
 }
-/** Records in the game that this checkpoint is being taken (done BEFORE it is serialised, so a game loaded from it does not take it again). */
-export function markCheckpoint(sim: SimState, d: CpDue) { sim.cp = { y50: Math.max(sim.cp?.y50 ?? 0, Math.floor(d.year / CP_EVERY_YEARS) * CP_EVERY_YEARS), reloc: d.kind === "reloc" ? d.n! : sim.cp?.reloc ?? 0 }; }
+/** Records in the game that this checkpoint is being taken (done BEFORE it is serialised, so a game loaded from it does not take it again). An era-change save does not stand for a 50-year mark. */
+export function markCheckpoint(sim: SimState, d: CpDue) {
+  const prev = sim.cp, kg = d.kind === "decision" && d.dk === "kaigen" ? d.year : prev?.kg;
+  sim.cp = { y50: d.kind === "decision" ? prev?.y50 ?? Math.floor(sim.startYear / CP_EVERY_YEARS) * CP_EVERY_YEARS : Math.max(prev?.y50 ?? 0, Math.floor(d.year / CP_EVERY_YEARS) * CP_EVERY_YEARS), reloc: d.kind === "reloc" ? d.n! : prev?.reloc ?? 0, ...(kg !== undefined ? { kg } : {}) };
+}
 
 /** Stage 30A: the key names the world and timeline too -- two histories that reach the same year no longer overwrite each other. Old (identity-less) saves keep the old key form. */
 export const cpKey = (d: CpDue, id?: Identity) => { const k = d.kind === "decision" ? `decision:${d.dk ?? "x"}` : d.kind; return id ? `${CP_PREFIX}${id.wid}:${id.tl}:${d.year}:${k}` : `${CP_PREFIX}${d.year}:${k}`; };
@@ -82,7 +89,7 @@ export function planPrune(entries: CpEntry[], maxCount = CP_MAX_COUNT, maxBytes 
 function planPruneWorld(all: CpEntry[], maxCount: number, maxBytes: number, rank: (e: CpEntry) => number): string[] {
   if (!all.length) return [];
   // Stage 41: the 判断直前 save points are a small rolling set of their own (the newest CP_DECISION_MAX); they never push a 50-year or relocation save out, and the newest write is never removed
-  const decs = all.filter((e) => e.kind === "decision").sort((a, b) => b.savedAt - a.savedAt), decOut = decs.slice(CP_DECISION_MAX).map((e) => e.key), entries = all.filter((e) => e.kind !== "decision");
+  const decs = all.filter((e) => e.kind === "decision").sort((a, b) => b.savedAt - a.savedAt), decOut = [...new Set(decs.map((e) => e.dk ?? "x"))].flatMap((k) => decs.filter((e) => (e.dk ?? "x") === k).slice(CP_DECISION_MAX).map((e) => e.key)), entries = all.filter((e) => e.kind !== "decision");
   if (!entries.length) return decOut;
   const newest = entries.reduce((a, b) => (b.savedAt >= a.savedAt ? b : a)), order = [...entries.filter((e) => e.kind === "50y").sort((a, b) => rank(a) - rank(b) || a.year - b.year), ...entries.filter((e) => e.kind === "reloc").sort((a, b) => rank(a) - rank(b) || a.year - b.year)].filter((e) => e.key !== newest.key).sort((a, b) => rank(a) - rank(b));
   let count = entries.length, bytes = entries.reduce((s, e) => s + e.bytes, 0); const out: string[] = [];
@@ -118,7 +125,7 @@ export async function readIndex(store: CpStore): Promise<CpEntry[]> {
 export async function writeCheckpoint(store: CpStore, json: string, due: CpDue, meta: { capital: string; sub: string; id?: Identity | null }, now = Date.now()): Promise<{ ok: true; entry: CpEntry; pruned: string[] } | { ok: false; error: string }> {
   try {
     const index = await readIndex(store);   // (a failed read aborts here: an index must never be rewritten from a guess)
-    const enc = await encodeSave(json), key = cpKey(due, meta.id ?? undefined), entry: CpEntry = { v: 2, ...(meta.id ? { wid: meta.id.wid, tl: meta.id.tl } : {}), key, year: due.year, kind: due.kind, ...(due.dk ? { dk: due.dk } : {}), ...(due.n ? { n: due.n } : {}), bytes: bytesOf(enc.data), gz: enc.gz, savedAt: now, capital: meta.capital, sub: meta.sub };
+    const enc = await encodeSave(json), key = cpKey(due, meta.id ?? undefined), entry: CpEntry = { v: due.pre ? 3 : 2, ...(meta.id ? { wid: meta.id.wid, tl: meta.id.tl } : {}), key, year: due.year, kind: due.kind, ...(due.dk ? { dk: due.dk } : {}), ...(due.n ? { n: due.n } : {}), bytes: bytesOf(enc.data), gz: enc.gz, savedAt: now, capital: meta.capital, sub: meta.sub };
     await store.put(key, enc.data);
     const next = [...index.filter((e) => e.key !== key), entry], pruned = planPrune(next, CP_MAX_COUNT, CP_MAX_BYTES, meta.id ?? null);
     const kept = next.filter((e) => !pruned.includes(e.key));

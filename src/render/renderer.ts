@@ -109,6 +109,7 @@ export class Renderer {
     r.app.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); r.onContextLost?.(); });
     r.app.canvas.addEventListener("webglcontextrestored", () => { r.roads.redraw(r.view.zoom); r.onContextRestored?.(); });
     r.root.addChild(r.base, r.overlay, r.roads.container, r.night.container, r.labels); r.app.stage.addChild(r.root);
+    r.roads.screenBox = () => { const { w, h } = r.size, z = r.view.zoom, hw = w / 2 / z, hh = h / 2 / z, ins = r.screenInsets; return [r.view.cx - hw + ins.left / z, r.view.cy - hh + ins.bottom / z, r.view.cx + hw - ins.right / z, r.view.cy + hh - ins.top / z] as const; };   // Stage 45 (3): the part of the screen the panels leave free
     r.roads.viewBox = () => { const { w, h } = r.size, z = r.view.zoom, hw = (1.5 * w) / z, hh = (1.5 * h) / z; return [r.view.cx - hw, r.view.cy - hh, r.view.cx + hw, r.view.cy + hh] as const; };   // Stage 44: dashes only around the screen (roads.ts pattern)
     r.app.renderer.on("resize", () => r.applyView());
     return r;
@@ -127,6 +128,8 @@ export class Renderer {
     const { w, h } = this.size, z = this.view.zoom;
     this.root.scale.set(z); this.root.position.set(w / 2 - this.view.cx * z, h / 2 + this.view.cy * z);
   }
+  /** Stage 45 (3): screen pixels covered by the panels (top information, bottom controls), kept clear of the international names */
+  screenInsets = { top: 64, bottom: 120, left: 6, right: 6 };
   /** Stage 32: extra points the nationwide view must contain (set by the app from the world). */
   fitExtra: Vec[] = [];
   fit(s: ProjectState) {

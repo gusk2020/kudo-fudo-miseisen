@@ -1,0 +1,73 @@
+name: Stage 45 preview package
+# Builds the site as it would be deployed (Stage 41 root, /stage42/, /stage43/ and /stage44/ exactly as live, Stage 45 at /stage45/) and runs every guard. Never deploys.
+on:
+  push:
+    branches: [claude/s45-rail]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 9e0a8c805f29af18e8cf018254832d79573aa5c7, path: published41 }
+      - uses: actions/checkout@v4
+        with: { ref: 2fc9922dc4297238efa32f79dce4247aeedae466, path: stage42 }
+      - uses: actions/checkout@v4
+        with: { ref: f53218bf5ee8dbf3b2fb399f0e7fee231ed6465e, path: stage43 }
+      - uses: actions/checkout@v4
+        with: { ref: 4043f2850387553dae6d593cc9d51f001b9ad8d4, path: stage44 }
+      - uses: actions/checkout@v4
+        with: { path: stage45 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the pinned Stage 41 at the root (as live)
+        working-directory: published41
+        env: { BASE_PATH: /kudo-fudo-miseisen/ }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 42 trial for /stage42/ (as live)
+        working-directory: stage42
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage42/, VITE_SAVE_NS: stage42trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 43 trial for /stage43/ (as live)
+        working-directory: stage43
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage43/, VITE_SAVE_NS: stage43trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 44 trial for /stage44/ (as live)
+        working-directory: stage44
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage44/, VITE_SAVE_NS: stage44trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build Stage 45 for /stage45/ with its own storage names
+        working-directory: stage45
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage45/, VITE_SAVE_NS: stage45trial }
+        run: |
+          npm ci
+          npm run build
+      - name: GUARD - assemble; every live file (root, /stage42/, /stage43/, /stage44/) reproduced byte for byte, nothing else changes
+        env: { STAGE45_SHA: "${{ github.sha }}" }
+        run: stage45/tools/stage45-assemble.sh published41/dist stage42/dist stage43/dist stage44/dist stage45/dist composite
+      - name: GUARD - real-browser isolation of the five saves (41 -> 42 -> 43 -> 44 -> 45 on one origin)
+        working-directory: stage45
+        run: |
+          npx playwright install --with-deps chromium
+          node tools/isolation-check3.mjs ../composite
+      - name: GUARD - the Stage 43 features in a new 1800 game of the /stage45/ build
+        working-directory: stage45
+        run: node tools/stage43-trial-check.mjs ../composite --trial stage45/
+      - name: GUARD - the Stage 44 items in a new 1800 game of the /stage45/ build
+        working-directory: stage45
+        run: node tools/stage44-trial-check.mjs ../composite --trial stage45/
+      - name: GUARD - the Stage 45 items (国鉄1号線, storage names) in new 1800 games of the /stage45/ build
+        working-directory: stage45
+        run: node tools/stage45-trial-check.mjs ../composite
+      - uses: actions/upload-artifact@v4
+        with: { name: stage45-isolated-preview-site, path: composite/, retention-days: 14, if-no-files-found: error }

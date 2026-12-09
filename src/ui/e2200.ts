@@ -6,20 +6,22 @@ import { groupOf2200, type Choice2200 } from "../sim/event2200";
 import type { SimState } from "../sim/types";
 import { prefSelect } from "./prefSelect";
 import { seatCity } from "../sim/ceremony";
+import { specialLineWord } from "../sim/special41";
 import { DEFAULT_CAPITAL, DEFAULT_PALACE, DEFAULT_SUB, prefName } from "../core/seat";
 
 export const e22Draft = (sim: SimState): Choice2200 => ({ era: 0, stance: "heisei", coast: sim.kaigen?.recon?.coast ?? "neutral", focus: sim.kaigen?.recon?.focus ?? "concentrate", capital: sim.capital ?? DEFAULT_CAPITAL, sub: sim.subCapital ?? (sim.capital === DEFAULT_SUB ? DEFAULT_CAPITAL : DEFAULT_SUB), palace: sim.palace?.pref ?? DEFAULT_PALACE, ...(sim.subCapital2 ? { sub2: sim.subCapital2 } : {}) });
 const radio = (id: string, label: string, on: boolean, pick: () => void, desc?: string) => h("button", { id, type: "button", role: "radio", "aria-checked": String(on), class: "rw-item" + (on ? " on" : ""), onclick: pick }, h("span", { class: "rw-dot" }, on ? "●" : "○"), h("span", { class: "rw-txt" }, h("span", { class: "rw-label" }, label), ...(desc ? [h("span", { class: "rw-desc" }, desc)] : [])));
-export const RW_LABELS = ["元号・方針", "首都・副首都・皇居", "国道0号", "最終確認"];
-const rwHead = (n: number, extra = "") => h("div", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, `遷都 ${n + 1}/4  ${RW_LABELS[n]}${extra}`);
+export const RW_LABELS = ["元号・方針", "首都・副首都・皇居", "国道特殊線", "最終確認"];   // (Stage 45: stage 3 is named by the game -- 国鉄特殊線 in a game started rail-first, rwLabel)
+const rwLabel = (sim: SimState | null | undefined, n: number) => (n === 2 ? specialLineWord(sim) : RW_LABELS[n]);
+const rwHead = (n: number, extra = "", sim?: SimState | null) => h("div", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, `遷都 ${n + 1}/4  ${rwLabel(sim, n)}${extra}`);
 /** Stage 35: the relocation as four stages -- era and policy, the three seats, 国道0号, a final review. Nothing is applied before the seats stage is decided, and the game does not move until the review is confirmed. */
 const O86: Record<string, string> = { taisho: "大正時候補", showa: "昭和時候補", heisei: "平成時候補", reiwa: "令和時候補", reuse: "再採用(前・中・後)", generated: "ゲーム生成" };
 export function buildE2200(app: App, body: HTMLElement) {
   const sim = app.sim, e = sim?.e2200; if (!sim || !e) { body.append(h("small", {}, "遷都の出来事はまだです")); return; }
   body.append(h("h3", {}, `${e.year}年 遷都と復興(第${(e.n ?? 0) + 1}回)`));
-  if (e.state !== "pending") { body.append(h("div", { class: "issue", id: "e22-done" }, e.kept ? "現状を維持しました" : `元号: ${e.era}／方針は自由選択${e.state === "road0" ? "／国道0号を描けます(下の道具)" : ""}`)); return; }
+  if (e.state !== "pending") { body.append(h("div", { class: "issue", id: "e22-done" }, e.kept ? "現状を維持しました" : `元号: ${e.era}／方針は自由選択${e.state === "road0" ? `／${specialLineWord(app.sim)}を描けます(下の道具)` : ""}`)); return; }
   const n = app.rwStage < 2 ? app.rwStage : 0, d = (app.e22 ??= e22Draft(sim)), re = () => app.buildSheet(), list = h("div", { class: "radio-list", id: "e22-box" });
-  body.append(rwHead(n));
+  body.append(rwHead(n, "", app.sim));
   body.append(h("div", { class: "row", id: "e22-bgrow" }, h("small", {}, "地図の表示"), app.bgSwitch("e22-bg")));   // Stage 27: the map can be switched (道路図 / 地形図) while the seats are chosen; nothing chosen is touched
   body.append(h("div", { class: "issue warn", id: "e22-window" }, n === 0 ? "元号と交通・地域・都市配置の方針を選びます。時間は止まっています。決めなければ「今のまま続ける」で現状維持。" : "首都・副首都・皇居を選びます(首都と副首都は別の府県、皇居は重なってもよい)。旧所在地の都市・道路・住民はそのまま残り、人はゆっくり移ります。"));
   if (n === 1) {
@@ -31,7 +33,7 @@ export function buildE2200(app: App, body: HTMLElement) {
       const pref = d[role] ?? undefined, pos = role === "capital" ? d.capitalPos : role === "sub" ? d.subPos : role === "sub2" ? d.subPos2 : d.palacePos;
       list.append(h("div", { class: "e22-seat", id: "e22-seat-" + role }, h("span", {}, `${label}: ${pref ? prefName(pref) : "-"}${pos ? "(地図で指定)" : ""}`), prefSelect("e22-sel-" + role, label, pref ?? "", role === "capital" ? d.sub ?? null : role === "sub" || role === "sub2" ? d.capital ?? null : null, (pid) => (app.world ? seatCity(app.world, pid)?.name ?? "" : ""), (pid) => { app.centerOnPref(pid); if (role === "sub2" ? pid === d.capital || pid === d.sub : role === "sub" && !!d.sub2 && pid === d.sub2) { app.toast("首都と副首都(2か所なら両方)はそれぞれ別の府県にしてください"); re(); return; } (d as unknown as Record<string, unknown>)[role] = pid; if (role === "capital") delete d.capitalPos; else if (role === "sub") delete d.subPos; else if (role === "sub2") delete d.subPos2; else delete d.palacePos; re(); }), h("button", { id: "e22-map-" + role, type: "button", onclick: () => app.startE22Map(role) }, "地図で")));
     }
-    body.append(list, h("div", { class: "row" }, h("button", { id: "e22-back", type: "button", onclick: () => app.rwBack() }, "‹ 戻る"), h("button", { id: "e22-decide", type: "button", class: "mode on", onclick: () => app.decideE2200(false) }, "これで決定 ›(次: 国道0号)")));
+    body.append(list, h("div", { class: "row" }, h("button", { id: "e22-back", type: "button", onclick: () => app.rwBack() }, "‹ 戻る"), h("button", { id: "e22-decide", type: "button", class: "mode on", onclick: () => app.decideE2200(false) }, `これで決定 ›(次: ${specialLineWord(app.sim)})`)));
     return;
   }
   // era
@@ -52,8 +54,8 @@ export function buildE2200(app: App, body: HTMLElement) {
 export function buildRwReview(app: App, body: HTMLElement) {
   const sim = app.sim, e = sim?.e2200; if (!sim || !e) return;
   const d0 = app.cerDraft.kokudo0, road = app.rwSkip || !d0?.prev.ok ? "作らない(見送り)" : `約${d0.prev.lengthKm}km`, grown = app.world?.g34grown ?? [], seats = app.activeSeats();
-  body.append(h("h3", {}, `${e.year}年 遷都と復興 — 最終確認`), rwHead(3));
-  const rows: [string, string][] = [["元号", e.era ?? "-"], ["首都", prefName(seats.capital)], ["副首都", prefName(seats.sub)], ["皇居", prefName(seats.palace)], ["国道0号", road]];
+  body.append(h("h3", {}, `${e.year}年 遷都と復興 — 最終確認`), rwHead(3, "", app.sim));
+  const rows: [string, string][] = [["元号", e.era ?? "-"], ["首都", prefName(seats.capital)], ["副首都", prefName(seats.sub)], ["皇居", prefName(seats.palace)], [specialLineWord(app.sim), road]];
   if (grown.length) rows.push(["島の拡大", grown.map((g) => `${g.from}→${g.to}km²(${g.cells}マス追加。格子は25km²単位)`).join("、")]);
   rows.push(["埋め立て", "旧所在地の埋め立ては止まり、すでに埋めた土地は残ります。新しい首都・副首都は予算0から始まります"]);
   body.append(h("div", { id: "rw-review", class: "wiz-review" }, ...rows.map(([k, v]) => h("div", { class: "wiz-row" }, h("span", { class: "wiz-name" }, k), h("span", { class: "wiz-sum" }, v)))));

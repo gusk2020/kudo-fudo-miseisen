@@ -13,7 +13,8 @@ import { seaPath } from "../render/seaPath";
 import { isLakeFerry } from "../sim/ferry";
 import type { Vec } from "../core/types";
 import type { World } from "../sim/world";
-import { readingOf, shownSymbol, specialFullName, specialRoutes, symsOf, routeComplete } from "../sim/special41";
+import { readingOf, shownSymbol, specialFullNameFor, specialRoutes, symsOf, routeComplete } from "../sim/special41";
+import { trackLabel45 } from "../sim/track45";
 import { foreignName } from "../sim/hubs";
 
 export interface HlTarget { id: string; label: string; edges: string[]; air?: [Vec, Vec] }
@@ -103,9 +104,10 @@ export function buildSpecialList(app: App, body: HTMLElement) {
   const grid = h("div", { class: "sp-list", id: "sp-list" }), all = order.map((k) => targetOfRoute(have[k]));
   for (const k of order) {
     const r = have[k], br = (r as SimRoute & { branchOf?: string }).branchOf, st = !r.active ? "廃止" : routeComplete(sim, r) ? "全線開通" : "工事中", y = r.gen ?? (r.history?.length ? sim.startYear + Math.floor(Math.min(...r.history.map((x) => x.month)) / 12) : sim.startYear);
-    const label = k === "1" || k === "0" ? `国道${k}号${r.gen ? `(${r.gen}年)` : ""}` : `${shownSymbol(k)}号(${readingOf(k)})`, on = app.hl?.id === "r:" + r.id;
-    grid.append(h("button", { id: "sp-item-" + r.id.replace(/[^A-Za-z0-9_-]/g, "_"), type: "button", class: "issue" + (on ? " sel" : ""), title: specialFullName(k), onclick: () => app.toggleHl(targetOfRoute(r), all) },
-      h("b", {}, label), ` ${st} ／ ${y}年〜 ／ ${r.edges.length}区間`, br ? h("small", {}, ` ／ ${br === "1" || br === "0" ? `国道${br}号` : `${shownSymbol(br)}号`}の支線`) : ""));
+    const jnr = r.grade === "jnr", label = jnr ? `国鉄${shownSymbol(k)}号線(${readingOf(k)})` : k === "1" || k === "0" ? `国道${k}号${r.gen ? `(${r.gen}年)` : ""}` : `${shownSymbol(k)}号(${readingOf(k)})`, on = app.hl?.id === "r:" + r.id;   // (Stage 45: a 国鉄特殊線 is a railway: 国鉄A号線)
+    const trk = jnr ? r.edges.map((x) => sim.edges[x.edgeId]).find((e) => e?.horse45 !== undefined) : undefined, trkTxt = trk ? trackLabel45(trk) : null;
+    grid.append(h("button", { id: "sp-item-" + r.id.replace(/[^A-Za-z0-9_-]/g, "_"), type: "button", class: "issue" + (on ? " sel" : ""), title: specialFullNameFor(sim, k), onclick: () => app.toggleHl(targetOfRoute(r), all) },
+      h("b", {}, label), ` ${jnr ? "鉄道 ／ " : ""}${st} ／ ${y}年〜 ／ ${r.edges.length}区間`, br ? h("small", {}, ` ／ ${jnr ? `国鉄${shownSymbol(br)}号線` : br === "1" || br === "0" ? `国道${br}号` : `${shownSymbol(br)}号`}の支線`) : "", trkTxt ? h("small", { class: "sp-track" }, ` ／ ${trkTxt}`) : ""));
   }
   body.append(grid);
 }
