@@ -61,6 +61,7 @@ import { seedInitialNetworkGen } from "./seed";
 import { ERA, FU_PREFS, GRADE_LABEL, GRADE_MODE, KIND_LABEL, NICK_LABEL, SIM_VERSION, modeOf, monthToYM, setActiveEra, setActiveTimeline, ymLabel, type Grade, type RouteEdgeRef, type Settlement, type SimEdge, type SimProject, type SimRoute, type SimState } from "./types";
 import { cellDistKm, type World } from "./world";
 import { repay46 } from "./special46";
+import { PARALLEL46_TIME, finishParallel46, isParallel46, planParallel46 } from "./parallel46";
 
 export const MONTHS_PER_YEAR_X1_MS = 60000;       // x1: one real minute is one game year
 export const MS_PER_MONTH_X1 = MONTHS_PER_YEAR_X1_MS / 12;
@@ -240,7 +241,7 @@ function* yearlyGen(sim: SimState, w: World): Generator<void> {
   yield* evaluateEdgesGen(sim, w, an, y); yield;
   evaluateRoutes(sim, w, y); reviewRailLines(sim, w, y); yield;
   yield* planYearGen(sim, w, an, y);
-  if (sim.crossings) { yield; planCrossings(sim, w, y); yield; if (sim.rules1800) planIslandLinks(sim, w, y); yield; reviewLakeFerries(sim, w, y); }   // (Stage 37: the island links of an 1800 game, from 1950)
+  if (sim.crossings) { yield; planCrossings(sim, w, y); yield; if (sim.s46) { planParallel46(sim, w, y); yield; } if (sim.rules1800) planIslandLinks(sim, w, y); yield; reviewLakeFerries(sim, w, y); }   // (Stage 37: the island links of an 1800 game, from 1950)
   if (sim.stage3) { yield; syncNumbers(sim, y); }   // Stage 23
   reviewWorks(sim);
   refreshNick(sim);
@@ -483,7 +484,7 @@ function* monthlyGen(sim: SimState, w: World): Generator<void> {
   const projs = Object.values(sim.projects).filter((p) => (p.status === "planned" || p.status === "building") && modeOf(p) === "road").sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : 1));
   // Stage 7: what the national pool does not need for national projects goes to regional projects their own region could not fully fund this month
   // (国庫補助). Measured before this: 96% of the pool and 63% of the regional purses went unspent while regional projects stalled for lack of money.
-  const reqOf = (p: SimProject) => { const totLen = p.edgeIds.reduce((s, id) => s + (sim.edges[id]?.lengthKm ?? 0), 0) || 1, tm = sim.tech && p.edgeIds.some((id) => sim.edges[id]?.facility) ? projectTimeMult(sim, p) : 1; return { totLen, req: Math.max(0.0001, p.costBu / Math.max(24 * tm, totLen * 0.8 * tm)) }; };
+  const reqOf = (p: SimProject) => { const totLen = p.edgeIds.reduce((s, id) => s + (sim.edges[id]?.lengthKm ?? 0), 0) || 1, tm = (sim.tech && p.edgeIds.some((id) => sim.edges[id]?.facility) ? projectTimeMult(sim, p) : 1) * (isParallel46(p) ? PARALLEL46_TIME : 1); return { totLen, req: Math.max(0.0001, p.costBu / Math.max(24 * tm, totLen * 0.8 * tm)) }; };
   const short: { p: SimProject; f: number; req: number; totLen: number }[] = [];
   for (const p of projs) if (p.region !== "JP") { const r = p.region, { req, totLen } = reqOf(p), f = Math.min(req, Math.max(0, left[r] ?? 0)); left[r] = (left[r] ?? 0) - f; if (sim.stage3 && f < req) short.push({ p, f, req, totLen }); else if (f > 0 || p.status === "building") progressProject(sim, w, p, f, req, totLen); }
   for (const p of projs) if (p.region === "JP") { const { req, totLen } = reqOf(p), f = Math.min(req, Math.max(0, pool)); pool -= f; if (f > 0 || p.status === "building") progressProject(sim, w, p, f, req, totLen); }
@@ -530,7 +531,7 @@ function railMonthly(sim: SimState, w: World, railB: number) {
     }
   }
   let pot = railB * 0.4 * dl.railBuild * 2;
-  const rtm = (p: SimProject) => (sim.tech?.wk !== undefined && p.edgeIds.some((id) => { const e = sim.edges[id]; return !!e && isWaterTunnel(e); }) ? projectTimeMult(sim, p) : 1);   // Stage 13: a railway tunnel under water is built in the water-tunnel time
+  const rtm = (p: SimProject) => (sim.tech?.wk !== undefined && p.edgeIds.some((id) => { const e = sim.edges[id]; return !!e && isWaterTunnel(e); }) ? projectTimeMult(sim, p) : 1) * (isParallel46(p) ? PARALLEL46_TIME : 1);   // Stage 13: a railway tunnel under water is built in the water-tunnel time
   const projs = Object.values(sim.projects).filter((p) => (p.status === "planned" || p.status === "building") && modeOf(p) === "rail").sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : 1));
   for (const p of projs) {
     const totLen = p.edgeIds.reduce((t, id) => t + (sim.edges[id]?.lengthKm ?? 0), 0) || 1, req = Math.max(0.0001, p.costBu / Math.max(36 * rtm(p), totLen * 0.6 * rtm(p))), f = Math.min(req, Math.max(0, pot)); pot -= f;
@@ -583,6 +584,7 @@ function completeRailProject(sim: SimState, w: World, p: SimProject, es: SimEdge
 }
 function completeProject(sim: SimState, w: World, p: SimProject) {
   const es = p.edgeIds.map((id) => sim.edges[id]).filter(Boolean);
+  if (isParallel46(p)) { finishParallel46(sim, w, p); return; }   // Stage 46: a structure beside an existing one (no route of its own; the network simply has it)
   if (p.reason.startsWith(LAKE_BRIDGE_TAG)) { const moved = es[0] ? carryOver(sim, w, es[0]) : 0; ev(sim, "open", `湖上大橋が開通: ${(es[0]?.facilityName ?? projLabel(sim, p)).replace(/^bridge:/, "")}`, `${p.reason}${moved ? `。湖上フェリーの${moved}路線を橋へ付け替えた` : ""}`, { project: p.id }); return; }
   if (isCrossingProject(p)) { const moved = finishCrossing(sim, w, p); ev(sim, "open", `海峡連絡が開通: ${projLabel(sim, p)}(${es[0]?.facility === "tunnel" ? "海底トンネル" : "橋"})`, `${p.reason}${moved ? "。航路の路線は新しい連絡へ付け替えた" : ""}`, { project: p.id }); if (moved) return; }
   if (p.kind === "convert") {

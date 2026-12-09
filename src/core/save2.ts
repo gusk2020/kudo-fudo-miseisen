@@ -52,6 +52,7 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
     if (!fin(e.freight)) e.freight = 0; if (e.mode !== "rail") delete e.mode; if (e.op !== undefined && typeof e.op !== "string") delete e.op;
     if (typeof e.nick !== "boolean") e.nick = false; if (typeof e.region !== "string") e.region = ""; if (!Array.isArray(e.hist)) e.hist = []; if (!Array.isArray(e.bypassOf)) e.bypassOf = []; if (!Array.isArray(e.bypassedBy)) e.bypassedBy = [];
   }
+  for (const r of Object.values<any>(raw.routes)) if (r.cut46 !== undefined && !(isRec(r.cut46) && Number.isFinite(r.cut46.month) && Number.isFinite(r.cut46.km) && r.cut46.km >= 0 && Array.isArray(r.cut46.edges) && r.cut46.edges.every((x: unknown) => typeof x === "string"))) delete r.cut46;   // Stage 46: the record of a special line cut back (display only)
   for (const r of Object.values<any>(raw.routes)) { if (!Array.isArray(r.oldEdges)) r.oldEdges = []; if (typeof r.nick !== "boolean") r.nick = false; if (r.mode !== "rail") { delete r.mode; r.name = `${{ national: "国道", ken: "県道", fu: "府道" }[r.grade as "national"]}${r.number}号`; } else if (typeof r.name !== "string") r.name = `${r.opName ?? "鉄道"}${r.number}号線`; }
   for (const p of Object.values<any>(raw.projects)) { if (typeof p.region !== "string") p.region = ""; if (!Array.isArray(p.replaces)) p.replaces = []; if (typeof p.kind !== "string") p.kind = "new"; }
   for (const n of Object.values<any>(raw.nodes)) void n;
