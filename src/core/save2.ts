@@ -52,6 +52,7 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
     if (!fin(e.freight)) e.freight = 0; if (e.mode !== "rail") delete e.mode; if (e.op !== undefined && typeof e.op !== "string") delete e.op;
     if (typeof e.nick !== "boolean") e.nick = false; if (typeof e.region !== "string") e.region = ""; if (!Array.isArray(e.hist)) e.hist = []; if (!Array.isArray(e.bypassOf)) e.bypassOf = []; if (!Array.isArray(e.bypassedBy)) e.bypassedBy = [];
   }
+  for (const r of Object.values<any>(raw.routes)) if (r.cut46 !== undefined && !(isRec(r.cut46) && Number.isFinite(r.cut46.month) && Number.isFinite(r.cut46.km) && r.cut46.km >= 0 && Array.isArray(r.cut46.edges) && r.cut46.edges.every((x: unknown) => typeof x === "string"))) delete r.cut46;   // Stage 46: the record of a special line cut back (display only)
   for (const r of Object.values<any>(raw.routes)) { if (!Array.isArray(r.oldEdges)) r.oldEdges = []; if (typeof r.nick !== "boolean") r.nick = false; if (r.mode !== "rail") { delete r.mode; r.name = `${{ national: "国道", ken: "県道", fu: "府道" }[r.grade as "national"]}${r.number}号`; } else if (typeof r.name !== "string") r.name = `${r.opName ?? "鉄道"}${r.number}号線`; }
   for (const p of Object.values<any>(raw.projects)) { if (typeof p.region !== "string") p.region = ""; if (!Array.isArray(p.replaces)) p.replaces = []; if (typeof p.kind !== "string") p.kind = "new"; }
   for (const n of Object.values<any>(raw.nodes)) void n;
@@ -87,6 +88,8 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   if (raw.s43 !== undefined && raw.s43 !== true) delete raw.s43;   // Stage 43
   if (raw.s44 !== undefined && raw.s44 !== true) delete raw.s44;   // Stage 44
   for (const k of ["s45", "jnr45"] as const) if (raw[k] !== undefined && raw[k] !== true) delete raw[k];   // Stage 45
+  if (raw.s46 !== undefined && raw.s46 !== true) delete raw.s46;   // Stage 46
+  if (raw.cer46Debt !== undefined && !(typeof raw.cer46Debt === "number" && Number.isFinite(raw.cer46Debt) && raw.cer46Debt >= 0 && raw.cer46Debt <= 400)) delete raw.cer46Debt;   // (an owed bill out of range is dropped, never paid twice)
   if (raw.track45 !== undefined && ![0, 1, 2].includes(raw.track45)) delete raw.track45;
   for (const e of Object.values<any>(raw.edges)) if (e.horse45 !== undefined && !(raw.jnr45 && (e.horse45 === 0 || e.horse45 === 1) && e.mode === "rail")) delete e.horse45;   // (only a rail-first game has horse-drawn sections)
   if (raw.intl44 !== undefined && (typeof raw.intl44 !== "object" || raw.intl44 === null || !Array.isArray((raw.intl44 as { links?: unknown }).links))) delete raw.intl44;   // Stage 44: international links (a malformed record is dropped, never guessed)

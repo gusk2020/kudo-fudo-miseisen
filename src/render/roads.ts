@@ -5,6 +5,7 @@ import { isSpecialSym, shownSymbol } from "../sim/special41";
 export const SIGN_FONT = 'Arial, "Noto Sans JP", sans-serif, "KfmSym"';
 import { Container, Graphics, Text } from "pixi.js";
 import { edgeShape } from "../sim/network";
+import { sideOffsets46 } from "../sim/parallel46";
 import { GRADE_MODE, GRADE_SHORT, NICK_SHORT, modeOf, type EdgeState, type Grade, type SimEdge, type SimState } from "../sim/types";
 import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
@@ -272,9 +273,7 @@ export class RoadLayer {
       // Stage 23: a road and a railway that cross the same water or hill by the same bridge / tunnel are drawn side by side (display only; the network keeps its two edges). Found by a shared cell.
       const sharedSide = new Map<string, number>();
       if (zoom >= 0.35) {
-        const byCell = new Map<number, SimEdge[]>();
-        for (const e of Object.values(sim.edges)) if ((e.facility === "bridge" || e.facility === "tunnel") && e.built >= 1 && e.state === "open") for (const c of e.cells) { const l = byCell.get(c); if (l) l.push(e); else byCell.set(c, [e]); }
-        for (const l of byCell.values()) if (l.length > 1) { const rd = l.find((x) => modeOf(x) !== "rail"), rl = l.find((x) => modeOf(x) === "rail"); if (rd && rl && rd.facility === rl.facility) { sharedSide.set(rd.id, 1); sharedSide.set(rl.id, -1); } }
+        for (const [id, v] of sideOffsets46(Object.values(sim.edges))) sharedSide.set(id, v);   // (Stage 46: any number of structures side by side, sim/parallel46.ts)
       }
       const put = (gr: Graphics, pts2: Vec[], s: Stroke) => { if (s.dash) pat(gr, pts2, s.dash.map(px)); else line(gr, pts2); gr.stroke({ width: px(s.width), color: s.colour, alpha: s.alpha, cap: s.cap, join: "round" }); };   // one stroke of a style (style24.ts)
       // level of detail: the whole country shows only the trunk network; regional and local lines appear as you zoom in
@@ -302,7 +301,7 @@ export class RoadLayer {
         if (eff.built >= 1 && (eff.state === "open" || eff.state === "dormant")) {   // Stage 27: a resting line is drawn as an open one
           // Stage 23: a bridge is a white deck with a black edge on both sides; a tunnel is a faded line between two black dashed edges. The road or railway itself keeps its own colour on top,
           // so the kind of traffic can be read on the bridge and inside the tunnel; where both share the structure they run side by side (sharedSide).
-          const side = sharedSide.get(e.id) ?? 0, dp = side ? offsetLine(pts, px(side * (wd + 3.2) * 0.5)) : pts, tun = e.facility === "tunnel" && zoom >= 0.35;
+          const side = sharedSide.get(e.id) ?? 0, dp = side ? offsetLine(pts, px(side * (wd + 3.2))) : pts, tun = e.facility === "tunnel" && zoom >= 0.35;
           if (e.facility === "bridge" && zoom >= 0.35) { put(facb, dp, BRIDGE.edge(wd)); put(facb, dp, BRIDGE.deck(wd)); if (zoom >= 0.6) { girders(facb, dp, px(BRIDGE.girderStep), px(wd * 0.5 + 6)); facb.stroke({ width: px(BRIDGE.girder.width), color: BRIDGE.girder.colour }); } }
           else if (tun) { const d = px(wd * 0.5 + 2.6); for (const sg of [1, -1]) put(fac, offsetLine(dp, sg * d), TUNNEL.edge); }
           const st = edgeStyle(kind, tier, "open", eff.q, { thin, tunnel: tun, undesignated: !g });

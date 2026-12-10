@@ -237,7 +237,7 @@ export function planCrossings(sim: SimState, w: World, y: number): SimProject[] 
   return started;
 }
 /** Stage 13: a railway line from the nearest railway node on this shore to the shore cell, so the tunnel joins the network (null when none is near; empty when the shore is already a station). */
-function railApproach(sim: SimState, w: World, cell: number, towardShore: boolean, y: number, other: number): { created: string[]; chain: { edgeId: string; dir: 1 | -1 }[]; km: number } | null {
+export function railApproach(sim: SimState, w: World, cell: number, towardShore: boolean, y: number, other: number): { created: string[]; chain: { edgeId: string; dir: 1 | -1 }[]; km: number } | null {
   const idx = buildIndex(sim, "rail"); if (idx.nodeByCell.has(cell)) return { created: [], chain: [], km: 0 };
   let best = -1, bd = Infinity; const p = w.cellPos(cell);
   const po = w.cellPos(other);

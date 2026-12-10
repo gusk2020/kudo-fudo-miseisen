@@ -148,6 +148,7 @@ export function canBuildNext(sim: SimState, year = yearNow(sim)): Gate {
   const sym = nextSpecial(sim, year); if (!sym) return { ok: false, sym: null, reason: "特殊路線の記号はすべて使われています" };
   const prev = lastSpecial(sim); if (!prev) return { ok: true, sym, reason: "" };
   const pn = specialFullName(prev.special ?? String(prev.number));
+  if (sim.s46) return { ok: true, sym, reason: "" };   // Stage 46 (Issue #103): an unfinished previous line never blocks the next (special46.ts terminate46 stops its works when the next is opened)
   if (!routeComplete(sim, prev)) return { ok: false, sym, reason: `前の特殊路線(${pn})が完成していません(全区間の工事が終わっていることが条件です)` };
   return { ok: true, sym, reason: "" };
 }

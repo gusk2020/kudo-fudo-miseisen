@@ -35,6 +35,8 @@ describe("Stage 41 #8: special routes", () => {
   it("the next one needs the previous to be COMPLETE: an unfinished section of 国道0号 refuses A号 (and says why); a finished section that was later closed does not", () => {
     const g = game(), { sim } = g; const r0 = relocRoad(g, 1900)!; const route = sim.routes[r0.routeId]; expect(routeComplete(sim, route)).toBe(true); expect(canBuildNext(sim).ok).toBe(true);
     const e = sim.edges[route.edges.find((x) => !sim.edges[x.edgeId].facility)!.edgeId]; e.state = "closed"; e.open = false; expect(routeComplete(sim, route), "closed later: still a completed route").toBe(true); e.built = 0.5; expect(routeComplete(sim, route)).toBe(false);
+    // (Stage 46: a game made with s46 has no such gate -- tested in special46.test.ts; this is the rule of every earlier game, which keeps it)
+    expect(sim.s46).toBe(true); expect(canBuildNext(sim).ok, "an s46 game: the next line may be made while this one is unfinished").toBe(true); delete sim.s46;
     const gate = canBuildNext(sim); expect(gate.ok).toBe(false); expect(gate.sym).toBe("A"); expect(gate.reason).toContain("完成していません"); expect(relocRoad(g, 2000)).toBeNull(); expect(nextSpecial(sim)).toBe("A");
   }, 900000);
   it("one-stroke rule over the whole line: a path and a loop pass; a branch, a split line and a star do not; two loops meeting at one place do", () => {

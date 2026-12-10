@@ -99,15 +99,15 @@ export function fitView(b: { x0: number; y0: number; x1: number; y1: number }, f
 export function buildSpecialList(app: App, body: HTMLElement) {
   const sim = app.sim!, have = specialRoutes(sim), made = (r: SimRoute) => (r.history?.length ? Math.min(...r.history.map((x) => x.month)) : 0);
   const order = [...new Set([...symsOf(sim), ...Object.keys(have)])].filter((k) => have[k]).sort((a, b) => made(have[a]) - made(have[b]) || (a < b ? -1 : 1));
-  body.append(h("small", {}, "特殊号線(首都と副首都を通る特別な路線)の一覧。作られた順。タップで地図に強調(もう一度で解除)。"));
+  body.append(h("small", {}, "特殊号線(首都・副首都を通る特別な路線)の一覧。作られた順。タップで地図に強調(もう一度で解除)。"));
   if (!order.length) { body.append(h("div", { class: "issue", id: "sp-list-empty" }, "特殊号線はまだありません")); return; }
   const grid = h("div", { class: "sp-list", id: "sp-list" }), all = order.map((k) => targetOfRoute(have[k]));
   for (const k of order) {
-    const r = have[k], br = (r as SimRoute & { branchOf?: string }).branchOf, st = !r.active ? "廃止" : routeComplete(sim, r) ? "全線開通" : "工事中", y = r.gen ?? (r.history?.length ? sim.startYear + Math.floor(Math.min(...r.history.map((x) => x.month)) / 12) : sim.startYear);
+    const r = have[k], br = (r as SimRoute & { branchOf?: string }).branchOf, cut = (r as SimRoute & { cut46?: { km: number } }).cut46, st = !r.active ? (cut ? "未完成のまま打切り" : "廃止") : routeComplete(sim, r) ? (cut ? `開通区間のみ(未完成${cut.km}kmは打切り)` : "全線開通") : "工事中", y = r.gen ?? (r.history?.length ? sim.startYear + Math.floor(Math.min(...r.history.map((x) => x.month)) / 12) : sim.startYear);
     const jnr = r.grade === "jnr", label = jnr ? `国鉄${shownSymbol(k)}号線(${readingOf(k)})` : k === "1" || k === "0" ? `国道${k}号${r.gen ? `(${r.gen}年)` : ""}` : `${shownSymbol(k)}号(${readingOf(k)})`, on = app.hl?.id === "r:" + r.id;   // (Stage 45: a 国鉄特殊線 is a railway: 国鉄A号線)
     const trk = jnr ? r.edges.map((x) => sim.edges[x.edgeId]).find((e) => e?.horse45 !== undefined) : undefined, trkTxt = trk ? trackLabel45(trk) : null;
     grid.append(h("button", { id: "sp-item-" + r.id.replace(/[^A-Za-z0-9_-]/g, "_"), type: "button", class: "issue" + (on ? " sel" : ""), title: specialFullNameFor(sim, k), onclick: () => app.toggleHl(targetOfRoute(r), all) },
-      h("b", {}, label), ` ${jnr ? "鉄道 ／ " : ""}${st} ／ ${y}年〜 ／ ${r.edges.length}区間`, br ? h("small", {}, ` ／ ${jnr ? `国鉄${shownSymbol(br)}号線` : br === "1" || br === "0" ? `国道${br}号` : `${shownSymbol(br)}号`}の支線`) : "", trkTxt ? h("small", { class: "sp-track" }, ` ／ ${trkTxt}`) : ""));
+      h("b", {}, label), ` ${jnr ? "鉄道 ／ " : ""}${st} ／ ${y}年〜 ／ ${new Set(r.edges.map((x) => x.edgeId)).size}区間`, br ? h("small", {}, ` ／ ${jnr ? `国鉄${shownSymbol(br)}号線` : br === "1" || br === "0" ? `国道${br}号` : `${shownSymbol(br)}号`}の支線`) : "", trkTxt ? h("small", { class: "sp-track" }, ` ／ ${trkTxt}`) : ""));
   }
   body.append(grid);
 }

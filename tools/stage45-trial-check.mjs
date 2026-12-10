@@ -35,7 +35,8 @@ try {
     await page.evaluate(async () => { await window.__kfm.persist(true); }); await page.reload(); await page.waitForFunction(() => window.__kfm?.sim, null, { timeout: 120000 });
     check("(5) save and reload keep 国鉄1号線", (await line1(page))?.g === "jnr" && (await kfm(page, "a => a.sim.jnr45")) === true);
     const st = await page.evaluate(async () => ({ ls: Object.keys(localStorage), dbs: (await indexedDB.databases()).map((d) => d.name) }));
-    check("storage: only stage45trial names (no bare kfm., no other trial's)", st.ls.every((k) => !k.startsWith("kfm") || k.startsWith("kfm-stage45trial.")) && st.dbs.every((n) => !n.startsWith("kfm") || n === "kfm-stage1-stage45trial"), JSON.stringify(st));
+    const NS = TRIAL.slice(BASE.length).replace(/\/$/, "") + "trial";   // (Stage 46: the same check run on a later trial's build uses that trial's names)
+    check(`storage: only ${NS} names (no bare kfm., no other trial's)`, st.ls.every((k) => !k.startsWith("kfm") || k.startsWith(`kfm-${NS}.`)) && st.dbs.every((n) => !n.startsWith("kfm") || n === `kfm-stage1-${NS}`), JSON.stringify(st));
     check("no page errors (rail-first game)", errs.length === 0, errs.join(" | ")); await ctx.close(); }
   { const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, deviceScaleFactor: 1 }); const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(String(e))); page.on("dialog", (d) => void d.accept());
     const label = await newGame(page, "heisei"); const r1 = await kfm(page, "a => { const r = Object.values(a.sim.routes).find((r) => r.grade === 'national' && r.number === 1); return r && { g: r.grade, n: r.name, road: r.edges.map((x) => a.sim.edges[x.edgeId]).filter((e) => e.facility !== 'ferry').every((e) => (e.mode ?? 'road') === 'road'), modes: [...new Set(r.edges.map((x) => a.sim.edges[x.edgeId]).map((e) => e.mode + ':' + e.facility))] }; }");

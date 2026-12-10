@@ -143,6 +143,8 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  s46?: true;                 // Stage 46 (Issue #103): special lines open at once by the ceremony, are drawn freely (special46.ts), and an existing bridge / tunnel takes a parallel one easily (parallel46.ts); new 1800 games only
+  cer46Debt?: number;         // Stage 46: the ceremony's works cost still owed to the national construction pool (bu; capped, never negative)
   s45?: true;                 // Stage 45: the rail planner scales with a rail-first policy (planning.ts), new 1800 games only
   jnr45?: true;
   track45?: 0 | 1 | 2;        // Stage 45: the track stage of a rail-first game last applied (track45.ts): 0 stone guideway, 1 iron rails (both horse-drawn), 2 locomotive
