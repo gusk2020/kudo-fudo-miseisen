@@ -23,7 +23,7 @@ import { openSpecialCross, specialCross, specialLinkCap } from "./special44";
 import { designateSpecial, specialLay } from "./special45";
 import { reviewTrack45 } from "./jnr45";
 import { shoreAnchors } from "./straits";
-import type { RouteEdgeRef, SimEdge, SimRoute, SimState } from "./types";
+import { modeOf, type Mode, type RouteEdgeRef, type SimEdge, type SimRoute, type SimState } from "./types";
 import { cellDistKm, pathfind, type World } from "./world";
 
 export const SEAT_PASS46_KM = 20;          // passing a seat = some part of the finished line within 20 km of it (the old SEAT_NEAR_KM)
@@ -207,6 +207,14 @@ export function coverWalk(sim: SimState, ids: string[], prefer?: string): RouteE
   return out.reverse().map(({ k, from }) => { const e = sim.edges[inst[k].id]; return { edgeId: e.id, dir: e.a === from ? 1 : -1 }; });
 }
 
+/** The sections of mode M that a run of cells passes along, in order (null if some step between two cells is on no section of that mode). */
+export function edgesAlong46(sim: SimState, M: Mode, runs: number[][]): string[] | null {
+  const key = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`), step = new Map<string, string>();
+  for (const e of Object.values(sim.edges)) { if (modeOf(e) !== M || e.facility === "ferry" || e.state === "lost") continue; for (let i = 1; i < e.cells.length; i++) { const k = key(e.cells[i - 1], e.cells[i]); const o = step.get(k); if (!o || (sim.edges[o].built < e.built)) step.set(k, e.id); } }
+  const out: string[] = [];
+  for (const run of runs) for (let i = 1; i < run.length; i++) { if (run[i] === run[i - 1]) continue; const id = step.get(key(run[i - 1], run[i])); if (!id) return null; if (out[out.length - 1] !== id) out.push(id); }
+  return out;
+}
 /** What the ceremony did. */
 export interface Built46 { ok: boolean; reason: string; routeId: string | null; sym: string | null; newKm: number; reusedKm: number; restoredKm: number; finishedKm: number; costBu: number; sections: number; repeated: number; loop: boolean; dropped: Gap46[]; filled: { n: number; km: number }; terminated: string | null; spurs: number }
 const NEW_BU = 1, RESTORE_BU = 0.35, FINISH_BU = 0.6, CROSS_BU_PER_KM = 3;
@@ -222,7 +230,10 @@ function lay46(sim: SimState, w: World, p: Preview46, label: string): { ids: str
   }
   sim.routes[TMP].edges = ids.map((id) => ({ edgeId: id, dir: 1 as const }));
   for (const run of p.runs) { if (run.length < 2) continue; const l = layPath(sim, w, run, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month, ...specialLay(sim) }); for (const c of l.chain) { ids.push(c.edgeId); sim.routes[TMP].edges.push(c); } }
-  const final = [...new Set(sim.routes[TMP].edges.map((x) => x.edgeId))].filter((id) => sim.edges[id]); delete sim.routes[TMP];
+  // the sections of each run are read back from the finished network, cell by cell: the chain layPath returns can name a section it split again later in the same run (a path that reuses
+  // a road and then branches off it), which left the line in two pieces. A cell step with no section of the mode found (not expected) falls back to the recorded chain.
+  const along = edgesAlong46(sim, M, p.runs), runIds = along ?? [], crossEnds = new Set(p.cross.flatMap((x) => [x.a, x.b]));
+  const final = [...new Set([...(along ? sim.routes[TMP].edges.filter((x) => { const e = sim.edges[x.edgeId]; return !!e?.facility && crossEnds.has(e.cells[0]) && crossEnds.has(e.cells[e.cells.length - 1]); }).map((x) => x.edgeId) : []), ...(along ? runIds : sim.routes[TMP].edges.map((x) => x.edgeId))])].filter((id) => sim.edges[id]); delete sim.routes[TMP];
   for (const id of final) {
     const e = sim.edges[id]; if (before.has(id) && e.facility !== "ferry") { const unfinished = e.built < 1; if (unfinished) { finishedKm += e.lengthKm * (1 - e.built); e.built = 1; e.builtMonth = sim.month; } if (e.state !== "open") { e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", `${label}の開通の儀で${unfinished ? "完成" : "復旧"}して供用`); if (!unfinished) restoredKm += e.lengthKm; } else reusedKm += e.lengthKm; continue; }
     if (!before.has(id) && e.facility !== "ferry" && !(e.facilityName ?? "").startsWith("link:")) newKm += e.lengthKm;
