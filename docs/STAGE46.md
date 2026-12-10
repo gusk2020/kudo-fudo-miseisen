@@ -30,6 +30,7 @@ Branch `claude/s46-special`, based on PR #102 head `13b42d3` (`claude/s45-rail`)
   - The new/extend/branch buttons, the help text, the preview note (seats, joins, crossings, dropped pieces, 「儀式で即日全線開通」) and the toast all use the s46 rules.
   - The green line is the preview's path.
   - 国道特殊線 and 国鉄特殊線 go through the same code: the mode comes from the game.
+- **Sections come from the cells actually laid (`edgesAlong46`).** `layPath` can split a section again later in the same run, so the chain it returned could name a section that no longer existed. Then one stroke 東京→大阪 at 1900 was refused with 「区間がひとつにつながりません」 (found by `integration41` E2E). The route is now rebuilt by walking each laid run cell by cell; crossings between the runs are kept.
 - **The 1800 start ceremony (`performNational`) is unchanged.** Only the special lines made after the start follow the new rules.
 
 ## 3. Structures beside existing bridges and tunnels (`src/sim/parallel46.ts`)
@@ -87,6 +88,11 @@ Branch `claude/s46-special`, based on PR #102 head `13b42d3` (`claude/s45-rail`)
   - immediate opening, the cut-back in the ledger;
   - four structures side by side drawn without errors;
   - save/reload.
+  - The ledger is opened in one retried step, because the 1900 policy window can take the screen (seen once in CI).
+- Results on `3dac3c9` plus the E2E fix:
+  - unit: 791 passed, 12 skipped;
+  - stage46 E2E: 8/8 (4 repeats per start);
+  - integration41, mobile35, real, save45, seat88, stage44, stage45 E2E: 74/74.
 
 ## Not done / handoff
 - The Pixel 7a has not been checked.
