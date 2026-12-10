@@ -5,8 +5,8 @@
  *      built is finished too, and the works cost is not taken from the bank in one go (no negative balance is possible) but owed to the national construction pool, which pays it back
  *      before the country's other national works get money (`cer46Debt`; engine.ts). An unfinished previous special line never blocks the next one: its unfinished works are stopped
  *      (terminate46: the works become 未成線, the sections already open stay, the history says so) and the next symbol is drawn.
- *  (2) The drawing rule: the line must PASS (come within SEAT_PASS46_KM of) AT LEAST ONE of the capital and the sub-capital(s). Two sub-capitals: one, the other, or both. The palace never needs
- *      to be passed. The strokes may be drawn in any order and direction, may overlap, double back, loop or twist in a small area, and may share bridges / tunnels; gaps between them are
+ *  (2) The drawing rule: the line must PASS (come within SEAT_PASS46_KM of) the capital AND at least one sub-capital (it joins the capital to a sub-capital). Two sub-capitals: one,
+ *      the other, or both. The palace never needs to be passed. The strokes may be drawn in any order and direction, may overlap, double back, loop or twist in a small area, and may share bridges / tunnels; gaps between them are
  *      closed automatically (over land up to GAP46_MAX_KM, over water by one bridge / tunnel within the special line's x1.5 cap, else by a ferry within the ferry range). A piece that cannot
  *      reasonably be joined is NOT built and is named with the reason -- the line is never reported as complete when it is not.
  *      The finished line is ONE route: its sections are kept as one continuous walk over the whole network that was drawn (a branch or a stretch drawn twice is walked there and back),
@@ -39,7 +39,7 @@ export const s46 = (sim: Pick<SimState, "s46"> | null | undefined) => !!sim?.s46
 export type Kind46 = "new" | "extend" | "branch";
 export interface Cross46 { a: number; b: number; km: number; fac: "bridge" | "tunnel" | "ferry" }
 export interface Gap46 { where: string; km: number; reason: string }
-export interface Seats46 { capital: boolean; sub: boolean; sub2: boolean; palace: boolean; any: boolean; text: string }
+export interface Seats46 { capital: boolean; sub: boolean; sub2: boolean; palace: boolean; any: boolean; ok: boolean; text: string }
 export interface Preview46 {
   ok: boolean; reasons: string[]; cells: number[]; path: Vec[]; lengthKm: number; passes: string[]; maxGradePct: number; endName: string;
   p46: true; kind: Kind46; sym: string | null; from?: string;
@@ -55,8 +55,12 @@ export function seats46(sim: SimState, w: World, cells: Iterable<number>): Seats
   const near = (p: Vec | undefined | null) => !!p && ps.some((q) => km(q, p) <= SEAT_PASS46_KM);
   const home = homeCity(w, sim.capital), s1 = subCity(w, sim.subCapital), s2 = sim.subCapital2 ? subCity(w, sim.subCapital2) : null;
   const capital = near(home?.pos), sub = near(s1?.pos), sub2 = !!s2 && near(s2.pos), palace = near(sim.palace?.pos), any = capital || sub || sub2;
+  // the rule: the capital AND at least one sub-capital (a world with no sub-capital needs the capital alone)
+  const hasSub = !!s1 || !!s2, ok = capital && (!hasSub || sub || sub2);
   const names = [capital ? `首都(${home!.name})` : "", sub ? `副首都(${s1!.name})` : "", sub2 ? `副首都(${s2!.name})` : ""].filter(Boolean);
-  return { capital, sub, sub2, palace, any, text: any ? `${names.join("・")}を通る${palace ? "(皇居の近くも通る)" : ""}` : `首都・副首都のどれも通っていません(どれか1か所の近く${SEAT_PASS46_KM}km以内を通してください)` };
+  const subNames = [s1?.name, s2?.name].filter(Boolean).join("か");
+  const missing = [!capital ? `首都(${home?.name ?? "-"})` : "", hasSub && !sub && !sub2 ? `副首都(${subNames})` : ""].filter(Boolean);
+  return { capital, sub, sub2, palace, any, ok, text: ok ? `${names.join("・")}を通る${palace ? "(皇居の近くも通る)" : ""}` : `${missing.join("と")}を通っていません(首都と副首都${s2 ? "のどちらか1か所以上" : ""}の近く${SEAT_PASS46_KM}km以内を通してください)` };
 }
 
 /** A stroke as land cells in drawing order (open sea is skipped; each point snapped to the nearest land). */
@@ -149,7 +153,7 @@ function planInner(sim: SimState, w: World, all: Vec[][], anchor: number[], bias
 /** Preview: what the strokes would build (nothing is changed). `from` = the special line an extension / branch starts on. */
 export function preview46(sim: SimState, w: World, strokes: Vec[][], kind: Kind46 = "new", from?: string): Preview46 {
   const sym = kind === "extend" ? from ?? null : nextSpecial(sim);
-  const base: Preview46 = { ok: false, reasons: [], cells: [], path: [], lengthKm: 0, passes: [], maxGradePct: 0, endName: "", p46: true, kind, sym, ...(from ? { from } : {}), runs: [], cross: [], dropped: [], filled: { n: 0, km: 0 }, seats: { capital: false, sub: false, sub2: false, palace: false, any: false, text: "" }, note: "", segments: [], ferries: [], to: "" };
+  const base: Preview46 = { ok: false, reasons: [], cells: [], path: [], lengthKm: 0, passes: [], maxGradePct: 0, endName: "", p46: true, kind, sym, ...(from ? { from } : {}), runs: [], cross: [], dropped: [], filled: { n: 0, km: 0 }, seats: { capital: false, sub: false, sub2: false, palace: false, any: false, ok: false, text: "" }, note: "", segments: [], ferries: [], to: "" };
   const bad = (r: string): Preview46 => ({ ...base, reasons: [r] });
   if (!s46(sim)) return bad("この版の特殊号線の規則ではありません");
   if (kind !== "extend" && !sym) return bad("特殊路線の記号はすべて使われています");
@@ -165,7 +169,7 @@ export function preview46(sim: SimState, w: World, strokes: Vec[][], kind: Kind4
   let L = 0, maxG = 0; for (const r of runs) for (let i = 1; i < r.length; i++) { if (anc.has(r[i]) && anc.has(r[i - 1])) continue; const dk = cellDistKm(w, r[i - 1], r[i]); L += dk; maxG = Math.max(maxG, (Math.abs(w.elevM(r[i]) - w.elevM(r[i - 1])) / (dk * 1000)) * 100); } for (const x of g.cross) L += x.km;
   const passes = [...new Set([...own].map((k) => w.cityByCell.get(k)?.name).filter((n): n is string => !!n))];
   const reasons: string[] = [];
-  if (kind === "new" && !seats.any) reasons.push(seats.text);
+  if (kind === "new" && !seats.ok) reasons.push(seats.text);
   const crossTxt = g.cross.length ? `橋・トンネル・航路${g.cross.length}か所(${g.cross.map((x) => `${x.fac === "bridge" ? "橋" : x.fac === "tunnel" ? "トンネル" : "航路"}${x.km}km`).join("・")})` : "";
   const note = [kind === "new" ? seats.text : "", filled.n ? `途切れた所を${filled.n}か所自動でつなぎます(約${filled.km}km)` : "", crossTxt, dropped.length ? `つながらない部分${dropped.length}か所は開通しません: ${dropped.map((d) => `${d.where}付近(約${d.km}km)…${d.reason}`).join(" / ")}` : ""].filter(Boolean).join("。");
   const allCells = runs.flat();
@@ -215,6 +219,28 @@ export function edgesAlong46(sim: SimState, M: Mode, runs: number[][]): string[]
   for (const run of runs) for (let i = 1; i < run.length; i++) { if (run[i] === run[i - 1]) continue; const id = step.get(key(run[i - 1], run[i])); if (!id) return null; if (out[out.length - 1] !== id) out.push(id); }
   return out;
 }
+/**
+ * A chain layPath returned, made continuous again: a section it split later in the same call keeps its id for the first part only, so the chain can step from the end of that part to a
+ * place further on. Each such gap is closed by the shortest way over the network of the mode (a few sections at most: the parts the split made). Returns the section ids in order.
+ */
+export function repairChain46(sim: SimState, M: Mode, chain: RouteEdgeRef[]): string[] {
+  const out: string[] = []; let at: string | null = null;
+  const ends = (id: string, dir: 1 | -1) => { const e = sim.edges[id]; return dir === 1 ? [e.a, e.b] : [e.b, e.a]; };
+  const usable = (e: SimEdge) => modeOf(e) === M && e.state !== "lost" && e.a !== e.b;
+  const bridgeGap = (from: string, to: string): string[] | null => {
+    const adj = new Map<string, { id: string; to: string; len: number }[]>();
+    for (const e of Object.values(sim.edges)) { if (!usable(e)) continue; (adj.get(e.a) ?? adj.set(e.a, []).get(e.a)!).push({ id: e.id, to: e.b, len: e.lengthKm }); (adj.get(e.b) ?? adj.set(e.b, []).get(e.b)!).push({ id: e.id, to: e.a, len: e.lengthKm }); }
+    const d = new Map<string, number>([[from, 0]]), pv = new Map<string, { n: string; id: string }>(), q: [number, string, number][] = [[0, from, 0]], done = new Set<string>();
+    while (q.length) { q.sort((x, y) => x[0] - y[0]); const [dd, x, hops] = q.shift()!; if (done.has(x)) continue; done.add(x); if (x === to) break; if (hops >= 8) continue; for (const n of adj.get(x) ?? []) { const nd = dd + n.len; if (nd < (d.get(n.to) ?? Infinity)) { d.set(n.to, nd); pv.set(n.to, { n: x, id: n.id }); q.push([nd, n.to, hops + 1]); } } }
+    if (!pv.has(to)) return null; const path: string[] = []; let cur = to; while (cur !== from) { const s = pv.get(cur)!; path.unshift(s.id); cur = s.n; } return path;
+  };
+  for (const c of chain) {
+    const e = sim.edges[c.edgeId]; if (!e) continue; const [s, t] = ends(c.edgeId, c.dir);
+    if (at !== null && at !== s && at !== t) { const g = bridgeGap(at, s); if (g) out.push(...g); }
+    out.push(c.edgeId); at = at !== null && at === t && at !== s ? s : t;
+  }
+  return out;
+}
 /** What the ceremony did. */
 export interface Built46 { ok: boolean; reason: string; routeId: string | null; sym: string | null; newKm: number; reusedKm: number; restoredKm: number; finishedKm: number; costBu: number; sections: number; repeated: number; loop: boolean; dropped: Gap46[]; filled: { n: number; km: number }; terminated: string | null; spurs: number }
 const NEW_BU = 1, RESTORE_BU = 0.35, FINISH_BU = 0.6, CROSS_BU_PER_KM = 3;
@@ -229,11 +255,14 @@ function lay46(sim: SimState, w: World, p: Preview46, label: string): { ids: str
     crossKm += x.km;
   }
   sim.routes[TMP].edges = ids.map((id) => ({ edgeId: id, dir: 1 as const }));
-  for (const run of p.runs) { if (run.length < 2) continue; const l = layPath(sim, w, run, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month, ...specialLay(sim) }); for (const c of l.chain) { ids.push(c.edgeId); sim.routes[TMP].edges.push(c); } }
+  const runTmp: string[] = [];   // each run's chain is kept in a temporary route of its own, so a later split rewrites it too
+  for (const [i, run] of p.runs.entries()) { if (run.length < 2) continue; const l = layPath(sim, w, run, { facilities: w.land12, open: true, surface: "gravel", quality: 50, built: 1, month: sim.month, ...specialLay(sim) }); const id = `${TMP}.${i}`; sim.routes[id] = { id, edges: l.chain.map((c) => ({ ...c })), active: false, oldEdges: [] } as unknown as SimRoute; runTmp.push(id); for (const c of l.chain) ids.push(c.edgeId); }
   // the sections of each run are read back from the finished network, cell by cell: the chain layPath returns can name a section it split again later in the same run (a path that reuses
-  // a road and then branches off it), which left the line in two pieces. A cell step with no section of the mode found (not expected) falls back to the recorded chain.
-  const along = edgesAlong46(sim, M, p.runs), runIds = along ?? [], crossEnds = new Set(p.cross.flatMap((x) => [x.a, x.b]));
-  const final = [...new Set([...(along ? sim.routes[TMP].edges.filter((x) => { const e = sim.edges[x.edgeId]; return !!e?.facility && crossEnds.has(e.cells[0]) && crossEnds.has(e.cells[e.cells.length - 1]); }).map((x) => x.edgeId) : []), ...(along ? runIds : sim.routes[TMP].edges.map((x) => x.edgeId))])].filter((id) => sim.edges[id]); delete sim.routes[TMP];
+  // a road and then branches off it), which left the line in two pieces. When a run's cells are not all on sections (layPath took an existing road a cell or two aside), the run's own
+  // chain is used instead, with any gap a split left closed over the network (repairChain46).
+  const along = edgesAlong46(sim, M, p.runs), crossIds = sim.routes[TMP].edges.map((x) => x.edgeId);
+  const runIds = along ?? runTmp.flatMap((id) => repairChain46(sim, M, sim.routes[id].edges));
+  const final = [...new Set([...crossIds, ...runIds])].filter((id) => sim.edges[id]); delete sim.routes[TMP]; for (const id of runTmp) delete sim.routes[id];
   for (const id of final) {
     const e = sim.edges[id]; if (before.has(id) && e.facility !== "ferry") { const unfinished = e.built < 1; if (unfinished) { finishedKm += e.lengthKm * (1 - e.built); e.built = 1; e.builtMonth = sim.month; } if (e.state !== "open") { e.open = true; e.quality = Math.max(e.quality, 50); setEdgeState(sim, e, "open", `${label}の開通の儀で${unfinished ? "完成" : "復旧"}して供用`); if (!unfinished) restoredKm += e.lengthKm; } else reusedKm += e.lengthKm; continue; }
     if (!before.has(id) && e.facility !== "ferry" && !(e.facilityName ?? "").startsWith("link:")) newKm += e.lengthKm;

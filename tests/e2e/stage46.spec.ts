@@ -30,11 +30,15 @@ for (const stance of ["shubun", "shoka"] as const) test(`Stage 46: free drawing,
   await kfm(page, "a => { const r = (Object.values(a.sim.routes).find((r) => r.special === '1') ?? Object.values(a.sim.routes).find((r) => (r.grade === 'national' || r.grade === 'jnr') && r.number === 1)); for (const x of r.edges.slice(1, 4)) { const e = a.sim.edges[x.edgeId]; if (e.facility !== 'ferry') { e.built = 0.4; e.state = 'closed'; e.open = false; } } return 1; }");
   await kfm(page, "a => { a.sim.policy.mode = 'autoReloc'; a.ffYears(88); a.runner.settle(); return 1; }");
   await toSeats(page, 1900); await page.click("#e22-decide"); await page.waitForFunction(() => (window as any).__kfm.sim.e2200?.state === "road0", null, { timeout: 60000 }); await page.waitForSelector("#sp-row");
-  expect(await page.textContent("#sp-help")).toContain("どれか1か所以上");
+  expect(await page.textContent("#sp-help")).toContain("首都と副首都(2か所あるときはどちらか1か所以上)");
   await page.click("#sp-new"); await page.click("#tool-cer-kokudo0").catch(() => {});
   // drawn backwards and in two pieces with a gap: 名古屋 -> 大阪 first, then 東京 -> 静岡
+  // a line through the sub-capital alone is refused: it must join the capital and a sub-capital
+  await drawLine(page, "京都市", "大阪市"); await page.waitForFunction(() => ((window as any).__kfm.cerDraft.kokudo0?.strokes.length ?? 0) >= 1, null, { timeout: 30000 });
+  const lone = await kfm(page, "a => { const p = a.cerDraft.kokudo0.prev; return { ok: p.ok, r: p.reasons }; }") as { ok: boolean; r: string[] }; console.log("S46 lone", JSON.stringify(lone));
+  expect(lone.ok).toBe(false); expect(lone.r.join()).toContain("首都(");
   await drawLine(page, "名古屋市", "大阪市"); await drawLine(page, "東京", "静岡市");
-  await page.waitForFunction(() => ((window as any).__kfm.cerDraft.kokudo0?.strokes.length ?? 0) >= 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => ((window as any).__kfm.cerDraft.kokudo0?.strokes.length ?? 0) >= 3, null, { timeout: 30000 });
   const prev = await kfm(page, "a => { const p = a.cerDraft.kokudo0.prev; return { ok: p.ok, p46: !!p.p46, filled: p.filled?.n ?? 0, note: p.note ?? '', r: p.reasons }; }") as { ok: boolean; p46: boolean; filled: number; note: string; r: string[] };
   console.log("S46 prev", JSON.stringify(prev)); expect(prev.ok, prev.r.join()).toBe(true); expect(prev.p46).toBe(true); expect(prev.note).toContain("即日全線開通");
   await page.click("#rw-review"); await page.waitForSelector("#rw-confirm"); await page.click("#rw-confirm"); await page.waitForFunction(() => (window as any).__kfm.sim.e2200?.state === "done", null, { timeout: 60000 });
