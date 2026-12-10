@@ -1,7 +1,31 @@
-# Stage 46 trial — independent playtest at /stage46/: prepared, NOT published
+# Stage 46 trial — independent playtest at /stage46/: PUBLISHED 2026-12-10
 
-## Status: NOT PUBLISHED
-Publishing needs the owner's explicit permission for Stage 46. A permission given for an earlier version is not reused. Nothing in this file has been run against the live site.
+## Status: PUBLISHED (2026-12-10, conditional permission from the owner)
+The owner allowed publication only if Stage 41–45 content and saves stay protected and CI, save isolation and the before/after checks all pass. Every condition held, so it was published. No main merge, no Draft release, no force-push, and no save deleted.
+
+### Publication record
+- PR #104 head at publication: `39b7b73bbce368b57c9a9113485cea07019df9f4` (branch `claude/s46-special`, still Draft).
+- CI on that head: `test` ×2 and `package` all success.
+  - One `test` job first failed in `names67` (Pixel 7 tap on the city card's close button was swallowed after a drag, `miss.why: "moved"`). That test file was not touched by Stage 46. It passed 6/6 locally (`--repeat-each 3`), and the same job passed on a plain re-run (job 149398893007). The test was not skipped or loosened. It is a known flaky tap test (see Stage 44 pub-1).
+- Frozen release branch: `claude/release-pages-stage46trial-39b7b73`, head `2699fe43a944b80357f94e998eaeb858e44285b9`. It only adds `.github/workflows/pages.yml`, copied from `docs/playtest/pages-stage46-trial.yml` (workflow_dispatch only). Do not move it.
+- Pages run: `48631166261` (workflow_dispatch on the branch above), conclusion success. Its in-run guards passed.
+- Before (`tools/stage46-post-verify.sh before`): 73 live files of Stage 41 + /stage42/–/stage45/ + their records hashed; live vs its own record 0 different.
+- After (`tools/stage46-post-verify.sh after`):
+  - 73 files, **0 changed**;
+  - `/stage46/` answers 200;
+  - all 78 files in `/stage46/deployed-sha256.txt` match the live site;
+  - problems 0.
+- Live browser checks (headless Chromium, `--origin https://gusk2020.github.io`):
+  - `isolation-check3.mjs --with44 --with45 --with46`: **54/54**. All six saves are kept apart; Stage 41 and 42 databases are byte-identical after visiting every later site.
+  - `stage46-trial-check.mjs`: **22/22** for both stances. It covers:
+    - refusal of a line missing the capital or sub-capital;
+    - free and looped drawing opening at once, with the route passing 京都, 名古屋 and 静岡 after reload;
+    - 34 companions (併設) by 1970, all open and on their base links;
+    - only `stage46trial` storage names;
+    - no page errors.
+  - `stage43/44/45-trial-check.mjs`: 17/17, 16/16 and 9/9 (policy transport balance and the horse-drawn stone track).
+  - All six URLs (root, /stage42/–/stage46/): HTTP 200, a screen with content, 0 console errors, 0 page errors.
+- Not checked: the Pixel 7a (speed, heat, touch).
 
 | path | site | source | storage names |
 | --- | --- | --- | --- |
@@ -42,5 +66,6 @@ These run in `.github/workflows/stage46-preview-package.yml` on every push to `c
    - `tools/stage46-trial-check.mjs --origin https://gusk2020.github.io`.
 
 ## Recovery (rollback)
-- **To remove only Stage 46:** run "Pages" on `claude/release-pages-stage45trial-9cb74b7` (head `a724975`, the branch the live site is deployed from now).
+- **The live site is now deployed from** `claude/release-pages-stage46trial-39b7b73` (`2699fe4`).
+- **To remove only Stage 46:** run "Pages" on `claude/release-pages-stage45trial-9cb74b7` (head `a724975`, the previous safe configuration). Then run `tools/stage45-post-verify.sh after` with the Stage 45 record.
 - **No save is deleted in any direction.** Stage 46 saves stay in the player's browser under `stage46trial` names.

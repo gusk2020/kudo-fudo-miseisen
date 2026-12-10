@@ -94,7 +94,27 @@ Branch `claude/s46-special`, based on PR #102 head `13b42d3` (`claude/s45-rail`)
   - stage46 E2E: 8/8 (4 repeats per start);
   - integration41, mobile35, real, save45, seat88, stage44, stage45 E2E: 74/74.
 
+## Seat rule correction before publication
+- **A new special line must pass the capital AND at least one sub-capital** (within `SEAT_PASS46_KM`).
+  - With two sub-capitals, one is enough. The palace and the second sub-capital are optional.
+  - Earlier code accepted any one seat, which was wrong.
+- **How it works:**
+  - `seats46` returns `ok`, and `preview46` refuses a new line when `!seats.ok`.
+  - The reason names what is missing (「首都(東京)を通っていません…」 / 「副首都(大阪か名古屋)…」).
+  - The help text in `src/ui/app.ts` was changed to match.
+- **A bug the new tests exposed:** 「区間がひとつにつながりません」.
+  - When `layPath` reused an existing road a cell aside, `edgesAlong46` returned null, and the fallback chain broke where later runs split edges.
+  - Fix: each run now keeps its chain in its own temporary route (`__s46.i`), so splits rewrite it.
+  - `repairChain46` then closes any remaining gap with a short search (8 hops max) over usable edges.
+  - All temporary routes are deleted.
+- **Tests added:**
+  - `tests/unit/special46fuzz.test.ts`: random drawings through capital and sub, with 0 failures and 0 integrity problems;
+  - refusal cases in `special46.test.ts`;
+  - E2E and the trial check now draw a refused line first.
+
 ## Not done / handoff
 - The Pixel 7a has not been checked.
+- Published at `/stage46/` on 2026-12-10. See `docs/STAGE46-PUBLISH-RUNBOOK.md` for the record and rollback.
+- `names67` (Pixel 7 close-button tap) failed once in CI and passed on a re-run. It is a pre-existing flaky test; worth stabilising separately.
 - The probe numbers above come from one seed. Pace constants are in `parallel46.ts`.
 - Companions on ordinary mountain tunnels or river bridges (not `link:`) are not planned. Those are short and the existing planners already double them.
