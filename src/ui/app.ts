@@ -9,7 +9,8 @@ import { nightField } from "../sim/night41";
 import { glyphState, installGlyphCheck } from "./glyph41";
 import { SPECIAL_SYMS, canBuildNext, nextSpecial, specialFullNameFor, specialLineWord, specialOfficialFor, specialRoutes } from "../sim/special41";
 import { applyBranch, performBranch } from "../sim/special44";
-import { check46, perform46, preview46, type Preview46 } from "../sim/special46";
+import { check46, perform46, performOpening46, preview46, previewOpening46, seatOnly46, type OpeningSeats46, type Preview46 } from "../sim/special46";
+import { START_YEAR_1800 } from "../sim/rules1800";
 import { checkExtension, checkFree, checkLoop, freePassKm, performExtension, performFree, performLoop, previewExtension, splitFree, splitLoop, type ExtPreview } from "../sim/specialDraw41";
 import { facilityFiction, fictionMark } from "../sim/fiction41";
 import type { RecLog } from "../sim/reclaim34";
@@ -448,7 +449,7 @@ export class App {
   private onHonshu(w: Vec) { return pointInPolygon(w, worldParts("honshu", this.s.bodies.honshu)[0]); }
   toolMove(w: Vec, sc: Vec) {
     const g = this.grab; if (!g) return;
-    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { if (dist(g.pts[g.pts.length - 1], w) >= 8 / this.r.view.zoom) { g.pts.push(w); this.cerLive = g.pts; this.renderRoads(); } return; }
+    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { g.tail = w; if (dist(g.pts[g.pts.length - 1], w) >= 8 / this.r.view.zoom) { g.pts.push(w); this.cerLive = g.pts; this.renderRoads(); } return; }
     if (g.t === "cer-move") { g.strokes[g.si][g.i] = w; g.moved = true; const d = this.cerDraft[g.kind as CerKind]; if (d) { d.strokes = g.strokes; d.pts = d.strokes.flat(); } this.renderRoads(); return; }
     if (g.t === "pick" || g.t === "why" || g.t === "seatpick" || g.t === "rangepick" || g.t === "createpick") { g.w = w; return; }
     if (g.t === "pull" || g.t === "bulge" || g.t === "dent") {
@@ -471,7 +472,7 @@ export class App {
   toolEnd() {
     const g = this.grab; this.grab = null; if (!g) return;
     this.pending = null; this.cerLive = null;
-    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { this.finishDraw(g.kind, g.pts); return; }
+    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { if (g.tail && dist(g.pts[g.pts.length - 1], g.tail) > 0) g.pts.push(g.tail); this.finishDraw(g.kind, g.pts); return; }   // (Stage 46b: the line ends where the finger lifted, not at the last 8-px sample -- the end is free and judged)
     if (g.t === "cer-move") { if (g.moved) this.cerCommit(g.kind, g.strokes, g.before); else this.renderRoads(); return; }
     if (g.t === "seatpick") { this.tapSeat(g.w); return; }
     if (g.t === "rangepick") { this.pickRangeAt(g.w); return; }
@@ -776,7 +777,7 @@ export class App {
   rwNext() { this.rwStage = 1; this.buildSheet(); }
   rwSkipRoad() { this.rwSkip = true; this.rwReview(true); }
   rwReview(skipped = false) {
-    if (this.sim?.e2200?.state !== "road0") return; const d0 = this.cerDraft.kokudo0; if (!skipped && !d0?.prev.ok) { this.toast("特殊号線を描いて✓が付いてから進んでください"); return; }
+    if (this.sim?.e2200?.state !== "road0") return; const d0 = this.cerDraft.kokudo0; if (!skipped && !d0?.prev.ok && !seatOnly46(d0?.prev)) { this.toast("特殊号線を描いて✓が付いてから進んでください"); return; }   // (Stage 46b: a line missing only a seat may go to the final check, where the missing seat is named)
     if (!skipped) this.rwSkip = false; this.rwStage = 3; this.tool = "view"; this.sheet = "rwreview"; this.buildSheet(); this.buildUI(); this.render();
   }
   async rwBack() {
@@ -797,7 +798,7 @@ export class App {
     this.sheet = "e2200"; this.tool = "view"; this.buildSheet(); this.renderRoads(); this.render(); this.buildUI(); void this.persist(true);
   }
   /** 確定して再開: 国道0号 is opened (or given up), the event closes, the game is saved, and the clock may run again. */
-  rwConfirm() { const skip = this.rwSkip || !this.cerDraft.kokudo0?.prev.ok; this.openRoad0(skip); if ((this.sim?.e2200?.state as string) === "done") { this.rwStage = 0; this.rwSkip = false; this.rwSnap = null; this.sheet = null; this.buildSheet(); this.buildUI(); } }
+  rwConfirm() { if (!this.rwSkip && seatOnly46(this.cerDraft.kokudo0?.prev)) { this.toast(`開通できません: ${this.cerDraft.kokudo0!.prev.reasons[0]}。戻って描き足すか、見送りを選んでください`); return; } const skip = this.rwSkip || !this.cerDraft.kokudo0?.prev.ok; this.openRoad0(skip); if ((this.sim?.e2200?.state as string) === "done") { this.rwStage = 0; this.rwSkip = false; this.rwSnap = null; this.sheet = null; this.buildSheet(); this.buildUI(); } }
   /** Stage 22: 開通の儀 of 国道0号 (or none). */
   openRoad0(skip = false) {
     const sim = this.sim, w = this.world; if (!sim || !w || sim.e2200?.state !== "road0") return;
@@ -853,7 +854,7 @@ export class App {
       strokes.push(stroke);
     }
     this.cerCommit(kind, strokes);
-    const nd = this.cerDraft[kind]; if (nd && !nd.prev.ok) this.toast(nd.prev.reasons[0]);
+    const nd = this.cerDraft[kind]; if (nd && !nd.prev.ok && !seatOnly46(nd.prev)) this.toast(nd.prev.reasons[0]);   // (Stage 46b: a line that only lacks a seat is still being drawn: no interruption)
   }
   /** One edit of the drawn 国道1号 (a stroke added, moved, deleted or redrawn): one Undo step. */
   cerCommit(kind: CerKind, strokes: Vec[][], before?: Vec[][]) {
@@ -890,6 +891,7 @@ export class App {
         d.prev = nat;
       }
       return; } }
+    if (kind === "kokudo1" && this.freeOpening()) { d.prev = previewOpening46(w, this.openingSeats(), d.strokes) as unknown as NatPreview; this.saveCer(); return; }   // Stage 46b: the opening line drawn freely (begun / ended anywhere), judged at the end
     d.prev = this.real ? previewNational(w, d.pts, st.capital, st.sub, { snapKm: snapKmFor(this.r.view.zoom), roadside: true }) : previewCeremony(w, kind, d.pts, this.s.capital); this.saveCer();
   }
   cerUndo(kind: CerKind) { const d = this.cerDraft[kind]; if (!d || !d.past.length) return; d.redo.push(d.strokes); d.strokes = d.past.pop()!; this.cerSel = null; this.replanCer(kind); this.renderRoads(); this.buildUI(); }
@@ -907,6 +909,17 @@ export class App {
         if (!strokes.length) continue; this.cerDraft[k] = { pts: [], prev: null as any, strokes, past: past.length ? past : strokes.map((_: Vec[], i: number) => strokes.slice(0, i)), redo }; this.replanCer(k); }
     } catch { /* ignore */ }
   }
+  /** Stage 46b: a new 1800 game's opening line (国道1号 / 国鉄1号線) follows the Stage 46 drawing rules: begun and ended anywhere; the seats are judged only at the end. */
+  freeOpening(): boolean { return this.real && START_1800; }
+  private openingSeats(): OpeningSeats46 { const st = seatsOf(this.s), pp = palaceWorld(this.s); return { capital: st.capital, sub: st.sub, ...(st.sub2 ? { sub2: st.sub2 } : {}), palace: { pref: st.palace, pos: pp ?? [0, 0] }, rail: this.era86.stance === "shoka", startYear: START_YEAR_1800 }; }
+  /** The status line of a freely drawn special line: ✓ when it can open; while only the seats are missing, progress (not an error) -- the drawing is not interrupted. */
+  private p46Status(prev: unknown, name: string): { cls: string; text: string } | null {
+    const p = prev as Preview46 | null; if (!p?.p46) return null;
+    const extra = p.note.split("。").filter((x) => x && x !== p.seats.text).join("／");
+    if (p.ok) return { cls: "okc", text: `✓ ${name}: 約${p.lengthKm}km／${p.seats.text}${extra ? `／${extra}` : ""}` };
+    if (seatOnly46(p)) return { cls: "", text: `描画中 ${name}: 約${p.lengthKm}km／首都${p.seats.capital ? "✓" : "未"}・副首都${p.seats.sub || p.seats.sub2 ? "✓" : "未"}(起点・終点は自由。描き終えたら判定します)` };
+    return null;
+  }
   cerReady() { return this.real ? !!this.cerDraft.kokudo1?.prev.ok : !!(this.cerDraft.kokudo1?.prev.ok && this.cerDraft.fudo1?.prev.ok); }
   async doCeremony() {
     const w = this.ensureWorld(), k = this.cerDraft.kokudo1?.prev, f = this.cerDraft.fudo1?.prev;
@@ -921,7 +934,9 @@ export class App {
       this.status(); await new Promise((res) => setTimeout(res, 0));
     }
     this.building = 0;
-    if (!(this.real ? performNational(sim, w, k as NatPreview) : performCeremony(sim, w, k, f!))) { this.toast("開通の儀を行えませんでした"); this.buildUI(); return; }
+    if ((k as unknown as Preview46).p46) {   // Stage 46b: planned again on the real network, from the strokes as drawn
+      const b = performOpening46(sim, w, this.cerDraft.kokudo1!.strokes); if (!b.ok) { this.toast(`開通の儀を行えませんでした: ${b.reason}`); this.buildUI(); return; }
+    } else if (!(this.real ? performNational(sim, w, k as NatPreview) : performCeremony(sim, w, k, f!))) { this.toast("開通の儀を行えませんでした"); this.buildUI(); return; }
     // Stage 10: route-number signs start OFF once the roads exist, unless the player has already chosen (a stored OFF in an older save is kept as it is)
     if (!this.s.layersSet?.includes("signs") && this.s.layers.signs) this.store.set((s) => { s.layers.signs = false; });
     ensureIdentity(sim); sim.speed = 1; this.sim = sim; this.saveLocked = false; this.runner = new SimRunner(sim, w); this.cerDraft = {}; this.saveCer(); this.tool = "view"; this.acc = 0; this.lastTick = performance.now();
@@ -1204,14 +1219,14 @@ export class App {
       if (existing.length) row.append(this.tbtn("分岐", this.spMode === "branch", () => this.setSpMode("branch", this.spSym && have[this.spSym]?.active ? this.spSym : existing[existing.length - 1]), "sp-mode-branch"));
       tb.append(row);
       if (existing.length) { const tr = h("div", { class: "grp", id: "sp-targets" }); for (const sym of existing) tr.append(this.tbtn(`${this.spMode === "branch" ? "分岐元" : "延長"}: ${specialOfficialFor(this.sim, sym)}`, this.spMode !== "new" && this.spSym === sym, () => this.setSpMode(this.spMode === "branch" ? "branch" : "extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym))); tb.append(tr); }
-      tb.append(h("div", { class: "note", id: "sp-help" }, sim.s46 ? (this.spMode === "extend" ? "延長: 路線の近くから自由に描きます(順番・重なり・往復・枝分かれ可。途切れは自動でつなぎます)。儀式で即日開通。" : this.spMode === "branch" ? "分岐: 路線の近くから描きます。新しい記号の別路線になり、儀式で即日開通。" : "新規: 首都と副首都(2か所あるときはどちらか1か所以上)を通れば自由に描けます(皇居は任意。描く順番・重なり・往復・環状・枝分かれ可。途切れは自動でつなぎ、つなげない所は理由を表示)。儀式で即日全線開通。") : this.spMode === "extend" ? "延長: 緑の線(この路線)の端か途中から描きます。戻ると環状。" + (sim.s44 ? "海は橋・トンネル(技術の1.5倍まで)で渡れます。" : "") : this.spMode === "branch" ? "分岐: 緑の線(分岐元)の途中から描きます。新しい記号の別路線になります。" : gate.ok ? "新規: 首都と副首都を通るように描きます。首都へ戻ると環状。" : `新規は作れません: ${gate.reason}`));
+      tb.append(h("div", { class: "note", id: "sp-help" }, sim.s46 ? (this.spMode === "extend" ? "延長: 路線の近くから自由に描きます(順番・重なり・往復・枝分かれ可。途切れは自動でつなぎます)。儀式で即日開通。" : this.spMode === "branch" ? "分岐: 路線の近くから描きます。新しい記号の別路線になり、儀式で即日開通。" : "新規: 起点・終点は自由。描き終えたら、首都と副首都(2か所あるときはどちらか1か所以上)を通っているか判定します(皇居は任意。描く順番・重なり・往復・環状・枝分かれ可。途切れは自動でつなぎ、つなげない所は理由を表示)。儀式で即日全線開通。") : this.spMode === "extend" ? "延長: 緑の線(この路線)の端か途中から描きます。戻ると環状。" + (sim.s44 ? "海は橋・トンネル(技術の1.5倍まで)で渡れます。" : "") : this.spMode === "branch" ? "分岐: 緑の線(分岐元)の途中から描きます。新しい記号の別路線になります。" : gate.ok ? "新規: 首都と副首都を通るように描きます。首都へ戻ると環状。" : `新規は作れません: ${gate.reason}`));
     }
     const g0 = h("div", { class: "grp", id: "road0-row" });
     g0.append(this.tbtn(`${this.road0Name()}を描く` + (d0 ? (d0.prev.ok ? " 済" : " 要修正") : ""), this.tool === "cer-kokudo0", () => this.setTool("cer-kokudo0"), "tool-cer-kokudo0"));
     if (d0) g0.append(h("button", { id: "road0-undo", type: "button", disabled: !d0.past.length, onclick: () => this.cerUndo("kokudo0") }, "↶"), h("button", { id: "road0-restart", type: "button", onclick: () => this.cerRestart("kokudo0") }, "描き直す"));
     tb.append(g0);
-    if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}` : `✗ ${d0.prev.reasons[0] ?? ""}`));
-    if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", hidden: true }, "遷都 3/4  特殊号線"), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "road0-skip", type: "button", onclick: () => this.rwSkipRoad() }, "見送る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));
+    const f0 = d0 ? this.p46Status(d0.prev, this.road0Name()) : null; if (f0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + f0.cls }, f0.text)); else if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}` : `✗ ${d0.prev.reasons[0] ?? ""}`));
+    if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", hidden: true }, "遷都 3/4  特殊号線"), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "road0-skip", type: "button", onclick: () => this.rwSkipRoad() }, "見送る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok || seatOnly46(d0?.prev) ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));
   }
   /** Stage 30A: [list ▾] [−] ×1.0 [＋] [標準] for the selected range. */
   private rangeControls(): HTMLElement[] {
@@ -1296,6 +1311,7 @@ export class App {
   wizConfirm() {
     const k = this.wizStage; if (k > 3) return;
     if (k === 0) { if (this.generating || !this.terrain) { this.toast("地形を作り直し中です。終わるまでお待ちください"); return; } if (this.issues.some((i) => i.severity === "error" && i.step === "features")) { this.toast("地形に不正があります。直してから決定してください"); return; } }
+    if (k === 3 && !this.cerReady() && seatOnly46(this.cerDraft.kokudo1?.prev)) { this.toast(`${this.firstLineName()}はまだ開通できません: ${this.cerDraft.kokudo1!.prev.reasons[0]}`); return; }
     if (k === 3 && !this.cerReady()) { this.toast(`${this.firstLineName()}を描いて、✓が付いてから決定してください`); return; }
     this.wizOk[k] = { sig: this.wizSig(k) };
     const back = this.wizReview; this.wizReview = false; this.wizGo(back ? 4 : k + 1); if (!back && k + 1 === 3) this.r.fit(this.s);   // (the road is drawn across the country: the whole map, whatever prefecture the seat stage left the view on)
@@ -1314,7 +1330,7 @@ export class App {
     if (n === 0) { tb.classList.add("compact"); this.buildTerrainEdit(tb); }
     else if (n === 1 || n === 2) this.buildSetupTabs(tb);
     else if (n === 3) {
-      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, `${this.firstLineName()}を描く: 起点=首都の県庁所在地、終点=副首都${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}`));
+      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, this.freeOpening() ? `${this.firstLineName()}を描く: 起点・終点は自由。首都と副首都を通れば開通${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}` : `${this.firstLineName()}を描く: 起点=首都の県庁所在地、終点=副首都${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}`));
       this.buildCerControls(tb, false);
     } else {
       const box = h("div", { id: "wiz-review", class: "wiz-review" });
@@ -1329,9 +1345,9 @@ export class App {
   /** The 国道1号 controls (draw tool, status, undo / redo / restart); `withGo` adds the 開通の儀 button (Stage 31: the setup wizard puts it on the final review instead). */
   private buildCerControls(tb: HTMLElement, withGo: boolean) {
       const g = h("div", { class: "grp" });
-      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const t = ("cer-" + k) as Tool, d = this.cerDraft[k], w2 = this.world; g.append(this.tbtn(this.real ? cerLabel(k, w2 ? homeCity(w2, seatsOf(this.s).capital) : null, w2 ? subCity(w2, seatsOf(this.s).sub) : null) + (d ? (d.prev.ok ? " 済" : " 要修正") : "") : CER_LABEL[k] + (d ? (d.prev.ok ? " 済" : " 要修正") : ""), this.tool === t, () => this.setTool(t), "tool-" + t)); }
+      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const t = ("cer-" + k) as Tool, d = this.cerDraft[k], w2 = this.world; g.append(this.tbtn(this.real ? (this.freeOpening() ? `${this.firstLineName()}(首都と副首都を結ぶ)` : cerLabel(k, w2 ? homeCity(w2, seatsOf(this.s).capital) : null, w2 ? subCity(w2, seatsOf(this.s).sub) : null)) + (d ? (d.prev.ok ? " 済" : " 要修正") : "") : CER_LABEL[k] + (d ? (d.prev.ok ? " 済" : " 要修正") : ""), this.tool === t, () => this.setTool(t), "tool-" + t)); }
       tb.append(g);
-      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const d = this.cerDraft[k], nat = d?.prev as NatPreview | undefined; if (d) tb.append(h("div", { id: "cer-status-" + k, class: "note " + (d.prev.ok ? "okc" : "badc") }, d.prev.ok ? `✓ ${this.real ? this.firstLineName() : CER_LABEL[k]}: 約${d.prev.lengthKm}km／終点: ${d.prev.endName}${nat?.ferries?.length ? `／フェリー${nat.ferries.length}本` : ""}${nat?.lakes?.length ? `／湖は${nat.lakes.map((l) => (l.kind === "bridge" ? "橋" : "湖上フェリー")).join("・")}で横断` : ""}${nat?.through?.length ? `／経由: ${nat.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}${nat?.spurs?.length ? `／取付路${nat.spurs.length}本` : ""}${nat?.reversed ? "／副首都側から描いた線を向き直しました" : ""}` : `✗ ${d.prev.reasons[0] ?? "経路を作れません"}`)); }
+      for (const k of (this.real ? ["kokudo1"] : ["kokudo1", "fudo1"]) as CerKind[]) { const d = this.cerDraft[k], nat = d?.prev as NatPreview | undefined, f46 = d ? this.p46Status(d.prev, this.firstLineName()) : null; if (f46) { tb.append(h("div", { id: "cer-status-" + k, class: "note " + f46.cls }, f46.text)); continue; } if (d) tb.append(h("div", { id: "cer-status-" + k, class: "note " + (d.prev.ok ? "okc" : "badc") }, d.prev.ok ? `✓ ${this.real ? this.firstLineName() : CER_LABEL[k]}: 約${d.prev.lengthKm}km／終点: ${d.prev.endName}${nat?.ferries?.length ? `／フェリー${nat.ferries.length}本` : ""}${nat?.lakes?.length ? `／湖は${nat.lakes.map((l) => (l.kind === "bridge" ? "橋" : "湖上フェリー")).join("・")}で横断` : ""}${nat?.through?.length ? `／経由: ${nat.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}${nat?.spurs?.length ? `／取付路${nat.spurs.length}本` : ""}${nat?.reversed ? "／副首都側から描いた線を向き直しました" : ""}` : `✗ ${d.prev.reasons[0] ?? "経路を作れません"}`)); }
       const ak = this.tool === "cer-kokudo1" ? "kokudo1" : this.tool === "cer-fudo1" ? "fudo1" : null;
       // one compact row: [stroke count] undo / redo / restart / go -- the panel must stay short, or it covers the map being drawn on
       const dd = ak ? this.cerDraft[ak] : undefined, row = h("div", { class: "grp", id: "cer-controls" });
@@ -1378,11 +1394,11 @@ export class App {
         const have = specialRoutes(this.sim), gate = canBuildNext(this.sim), row = h("div", { class: "grp", id: "sp-row" });
         row.append(this.tbtn(`新規: ${gate.sym ? specialFullNameFor(this.sim, gate.sym) : "なし"}`, this.spMode === "new", () => this.setSpMode("new"), "sp-new"));
         for (const sym of SPECIAL_SYMS) if (have[sym]?.active) row.append(this.tbtn(`延長: ${specialOfficialFor(this.sim, sym)}`, this.spMode === "extend" && this.spSym === sym, () => this.setSpMode("extend", sym), "sp-ext-" + SPECIAL_SYMS.indexOf(sym)));
-        tb.append(row); tb.append(h("div", { class: "note", id: "sp-help" }, this.sim?.s46 ? (this.spMode === "extend" ? "延長: 路線の近くから自由に描きます(順番・重なり・往復・枝分かれ可。途切れは自動でつなぎます)。儀式で即日開通。" : this.spMode === "branch" ? "分岐: 路線の近くから描きます。新しい記号の別路線になり、儀式で即日開通。" : "新規: 首都と副首都(2か所あるときはどちらか1か所以上)を通れば自由に描けます(皇居は任意。描く順番・重なり・往復・環状・枝分かれ可。途切れは自動でつなぎ、つなげない所は理由を表示)。儀式で即日全線開通。") : this.spMode === "extend" ? "延長: 路線の端(または路線上)から描き始めます。路線に戻ると環状になります。枝分かれは一筆書きにできないため作れません。" : gate.ok ? "新規: 首都から副首都へ描きます。寄り道は描いたとおりに通ります。首都へ戻るように描くと環状になります。" : `新規は作れません: ${gate.reason}`));
+        tb.append(row); tb.append(h("div", { class: "note", id: "sp-help" }, this.sim?.s46 ? (this.spMode === "extend" ? "延長: 路線の近くから自由に描きます(順番・重なり・往復・枝分かれ可。途切れは自動でつなぎます)。儀式で即日開通。" : this.spMode === "branch" ? "分岐: 路線の近くから描きます。新しい記号の別路線になり、儀式で即日開通。" : "新規: 起点・終点は自由。描き終えたら、首都と副首都(2か所あるときはどちらか1か所以上)を通っているか判定します(皇居は任意。描く順番・重なり・往復・環状・枝分かれ可。途切れは自動でつなぎ、つなげない所は理由を表示)。儀式で即日全線開通。") : this.spMode === "extend" ? "延長: 路線の端(または路線上)から描き始めます。路線に戻ると環状になります。枝分かれは一筆書きにできないため作れません。" : gate.ok ? "新規: 首都から副首都へ描きます。寄り道は描いたとおりに通ります。首都へ戻るように描くと環状になります。" : `新規は作れません: ${gate.reason}`));
       }
-      if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, `遷都 3/4  ${specialLineWord(this.sim)}`), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));   // (the review sheet has its own 戻る / 確定)
+      if (this.rwStage < 3) tb.append(h("div", { class: "grp", id: "rw-nav" }, h("span", { id: "rw-head", class: "note", role: "status", "aria-live": "polite" }, `遷都 3/4  ${specialLineWord(this.sim)}`), h("button", { id: "rw-back", type: "button", onclick: () => this.rwBack() }, "‹ 戻る"), h("button", { id: "rw-review", type: "button", class: "mode on", disabled: d0?.prev.ok || seatOnly46(d0?.prev) ? null : "", onclick: () => this.rwReview() }, "最終確認 ›")));   // (the review sheet has its own 戻る / 確定)
       if (d0) g0.append(h("button", { id: "road0-undo", type: "button", disabled: !d0.past.length, onclick: () => this.cerUndo("kokudo0") }, "↶"), h("button", { id: "road0-restart", type: "button", onclick: () => this.cerRestart("kokudo0") }, "描き直す"));
-      tb.append(g0); if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}${nat0?.through?.length ? `／経由: ${nat0.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}(既存の道・旧道・廃道を優先して転用)` : `✗ ${d0.prev.reasons[0] ?? "経路を作れません"}`));
+      tb.append(g0); const f0 = d0 ? this.p46Status(d0.prev, this.road0Name()) : null; if (f0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + f0.cls }, f0.text)); else if (d0) tb.append(h("div", { id: "cer-status-kokudo0", class: "note " + (d0.prev.ok ? "okc" : "badc") }, d0.prev.ok ? `✓ ${this.road0Name()}: 約${d0.prev.lengthKm}km${(d0.prev as NatPreview & { loopBack?: Vec[] }).loopBack ? "+戻り(環状)" : ""}${(d0.prev as ExtPreview).note ? `／${(d0.prev as ExtPreview).note}` : ""}${nat0?.ferries?.length ? `／フェリー${nat0.ferries.length}本` : ""}${nat0?.through?.length ? `／経由: ${nat0.through.map((n) => n.replace(/市$/, "")).join("・")}` : ""}(既存の道・旧道・廃道を優先して転用)` : `✗ ${d0.prev.reasons[0] ?? "経路を作れません"}`));
     }
     const g = h("div", { class: "grp" });
     if (this.real) {

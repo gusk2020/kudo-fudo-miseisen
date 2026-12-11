@@ -36,6 +36,7 @@ const SITES = [{ name: "Stage 41 (root)", path: BASE, ns: "" }, { name: "Stage 4
 if (fs.existsSync(path.join(DIR, "stage44", "index.html")) || process.argv.includes("--with44")) SITES.push({ name: "Stage 44 (/stage44/)", path: BASE + "stage44/", ns: "stage44trial" });   // Stage 44: a fourth site when the assembled site has it
 if (fs.existsSync(path.join(DIR, "stage45", "index.html")) || process.argv.includes("--with45")) SITES.push({ name: "Stage 45 (/stage45/)", path: BASE + "stage45/", ns: "stage45trial" });   // Stage 45: a fifth site when the assembled site has it
 if (fs.existsSync(path.join(DIR, "stage46", "index.html")) || process.argv.includes("--with46")) SITES.push({ name: "Stage 46 (/stage46/)", path: BASE + "stage46/", ns: "stage46trial" });   // Stage 46: a sixth site when the assembled site has it
+if (fs.existsSync(path.join(DIR, "stage46b", "index.html")) || process.argv.includes("--with46b")) SITES.push({ name: "Stage 46b (/stage46b/)", path: BASE + "stage46b/", ns: "stage46btrial" });   // Stage 46b: a seventh site when the assembled site has it
 const dbOf = (s) => (s.ns ? "kfm-stage1-" + s.ns : "kfm-stage1"), lsOf = (s) => (s.ns ? "kfm-" + s.ns + "." : "kfm.");
 /** only what belongs to site s: its database and its localStorage keys (run markers excluded) */
 const own = (d, s) => ({ idb: d.idb[dbOf(s)] ?? null, ls: Object.fromEntries(Object.entries(d.ls).filter(([k]) => k.startsWith(lsOf(s)) && !SESSION_KEYS(k))) });

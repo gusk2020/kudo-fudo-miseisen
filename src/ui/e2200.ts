@@ -1,4 +1,5 @@
 import { PREF_IDS } from "../core/seat";
+import { seatOnly46 } from "../sim/special46";
 /** Stage 22: the sheet of the 2200 event -- seats, the era name, and the policy chosen freely; one column of ○/● rows, nothing decided until 決める. */
 import type { App } from "./app";
 import { h } from "./app";
@@ -53,7 +54,7 @@ export function buildE2200(app: App, body: HTMLElement) {
 /** Stage 35: the last stage -- what was chosen, in one place; the game resumes only on 確定して再開. */
 export function buildRwReview(app: App, body: HTMLElement) {
   const sim = app.sim, e = sim?.e2200; if (!sim || !e) return;
-  const d0 = app.cerDraft.kokudo0, road = app.rwSkip || !d0?.prev.ok ? "作らない(見送り)" : `約${d0.prev.lengthKm}km`, grown = app.world?.g34grown ?? [], seats = app.activeSeats();
+  const d0 = app.cerDraft.kokudo0, road = !app.rwSkip && seatOnly46(d0?.prev) ? `要修正: ${d0!.prev.reasons[0]}` : app.rwSkip || !d0?.prev.ok ? "作らない(見送り)" : `約${d0.prev.lengthKm}km`, grown = app.world?.g34grown ?? [], seats = app.activeSeats();
   body.append(h("h3", {}, `${e.year}年 遷都と復興 — 最終確認`), rwHead(3, "", app.sim));
   const rows: [string, string][] = [["元号", e.era ?? "-"], ["首都", prefName(seats.capital)], ["副首都", prefName(seats.sub)], ["皇居", prefName(seats.palace)], [specialLineWord(app.sim), road]];
   if (grown.length) rows.push(["島の拡大", grown.map((g) => `${g.from}→${g.to}km²(${g.cells}マス追加。格子は25km²単位)`).join("、")]);
