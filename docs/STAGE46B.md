@@ -54,6 +54,21 @@ The special lines drawn *during* the game (the relocation 特殊号線, `kokudo0
   - 1950-start games (`?start=1950`) and older saves keep `previewNational`.
   - A game already started is never touched: the opening happens once.
 
+## Round 2 (owner's follow-up): both screens, the same scenario
+
+The owner asked that the 1800 opening (国道1号 / 国鉄1号線) **and** the relocation special line both be in scope: keep the half-drawn line freely, and judge only at opening whether it joins the capital and a sub-capital. Checked on both screens: both ends beyond the cities, pieces in reverse order, and a middle piece added later.
+
+- **Rule as implemented** (unchanged from round 1, spec 3): the capital **and** at least one sub-capital (with two sub-capitals, either is enough). The owner's wording 「首都と副首都のどちらかを結んでいるか」 was read as "the capital and either of the sub-capitals", which is what spec 3 says. A line through only the capital, or only a sub-capital, is still refused at opening.
+- **Fixed on the relocation screen:** 「最終確認 ›」 was disabled until the line was complete, so the player could never reach the final check and see which seat was missing (the opening screen's 決定 already could). It is now enabled when only a seat is missing. The review row shows 要修正 and 確定して再開 refuses, naming the missing seat; 戻る returns to drawing with every piece kept.
+- **Known limit (Stage 46 rule, unchanged):** a gap is joined automatically only up to 150 km. A piece further than that from the rest is not counted until the gap is drawn. Example: 宇都宮→東京, then 神戸→大阪. Until then the screen shows 描画中 / 副首都未, even though 大阪 was drawn. The strokes themselves are kept.
+- `tests/e2e/both46b.spec.ts`: the same scenario on both screens, both stances. 宇都宮→東京 (the capital's end, beyond it) first, then:
+  - 決定 / 最終確認 names the missing sub-capital;
+  - a reload keeps the half-drawn opening;
+  - 神戸→大阪 (the sub-capital's end, beyond it); 名古屋→横浜 (east-bound) and 京都→名古屋 added last;
+  - it opens, with the walk's two ends within 30 km of 宇都宮 and 神戸, and 東京・横浜・名古屋・京都・大阪 on the line;
+  - save and reload keep it.
+- `tests/unit/opening46.test.ts`: the same scenario for the opening and then for a later special line, both stances (8 tests).
+
 ## Tests
 
 - `tests/unit/opening46.test.ts` (7 tests):

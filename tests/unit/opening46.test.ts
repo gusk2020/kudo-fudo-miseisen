@@ -85,6 +85,24 @@ describe("Stage 46b: the opening line is drawn freely and judged at the end", ()
     const T2 = pos(w, "仙台市"), p = preview46(sim, w, [line(pos(w, "福島市"), T2), line(T2, T), line(T, O)]); expect(p.ok, p.reasons.join()).toBe(true);
     const r = perform46(sim, w, p); expect(r.ok, r.reason).toBe(true); expect(r.sym).toBe("0"); expect(lastSpecial(sim)?.id).toBe(r.routeId); expect(sim.routes[route.id].active).toBe(true); ok(sim);
   });
+  it("the same scenario on the opening and on a later (relocation) special line: ends beyond both seats, pieces in reverse order, a middle piece added last; only a missing seat refuses", () => {
+    for (const stance of ["shubun", "shoka"]) {
+      const { sim, w } = fresh(stance); const T = homeCity(w, sim.capital)!.pos, O = subCity(w, sim.subCapital)!.pos, U = pos(w, "宇都宮市"), K = pos(w, "神戸市"), Y = pos(w, "横浜市"), N = pos(w, "名古屋市"), Q = pos(w, "京都市");
+      const ends = (rid: string) => { const r = sim.routes[rid], e = (i: number) => sim.edges[r.edges[i].edgeId].cells, n = r.edges.length, endOf = (i: number, j: number) => { const a = e(i), b = e(j), bb = [b[0], b[b.length - 1]]; return bb.includes(a[0]) && !bb.includes(a[a.length - 1]) ? a[a.length - 1] : a[0]; }; return [endOf(0, Math.min(1, n - 1)), endOf(n - 1, Math.max(0, n - 2))].map((k) => w.cellPos(k)); };
+      const at = (q: Vec[], p: Vec) => q.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 30);
+      const scenario = [line(U, T), line(K, O), line(N, Y), line(Q, N)];   // the capital's end from 宇都宮, the sub-capital's end from 神戸, then the middle added last (名古屋→横浜 east-bound, 京都→名古屋); gaps joined
+      // half drawn: the sub-capital missing -> "still being drawn", named only as the reason (nothing else wrong)
+      expect(seatOnly46(previewOpening46(w, seatsOf(sim), scenario.slice(0, 1)))).toBe(true); expect(seatOnly46(previewOpening46(w, seatsOf(sim), scenario.slice(0, 3)))).toBe(true);   // (神戸〜大阪 is still more than 150 km from the rest: not counted until the middle reaches it)
+      const { route } = open(sim, w, scenario); const e1 = ends(route.id);
+      expect(at(e1, U) && at(e1, K), `${stance}: the opening ends at 宇都宮 and 神戸`).toBe(true); expect([T, O, Y, N, Q].every((p) => near(w, sim, route.id, p))).toBe(true);
+      sim.month = 100 * 12;
+      const half = preview46(sim, w, scenario.slice(0, 1)); expect(seatOnly46(half)).toBe(true); expect(half.reasons[0]).toContain("副首都(");
+      const p = preview46(sim, w, scenario); expect(p.ok, p.reasons.join()).toBe(true);
+      const r = perform46(sim, w, p); expect(r.ok, r.reason).toBe(true); expect(r.sym).toBe("0"); const e0 = ends(r.routeId!);
+      expect(at(e0, U) && at(e0, K), `${stance}: the relocation line ends at 宇都宮 and 神戸`).toBe(true); expect([T, O, Y, N, Q].every((q) => near(w, sim, r.routeId!, q))).toBe(true);
+      expect(sim.routes[r.routeId!].grade).toBe(stance === "shoka" ? "jnr" : "national"); ok(sim);
+    }
+  });
   it("the preview on the stand-in agrees with the real ceremony about which seats the drawing reaches", () => {
     const { sim, w } = fresh(); const T = homeCity(w, sim.capital)!.pos, O = subCity(w, sim.subCapital)!.pos, H = pos(w, "姫路市");
     const strokes = [line(H, O), line(O, T)], a = previewOpening46(w, seatsOf(sim), strokes), b = preview46(sim, w, strokes);
