@@ -1,5 +1,5 @@
 # This file becomes `.github/workflows/pages.yml` ONLY on a frozen branch `claude/release-pages-stage46btrial-<sha>` (see docs/STAGE46B-PUBLISH-RUNBOOK.md). PREPARED, NOT RUN:
-# publishing Stage 46b needs the owner's explicit permission for THIS version (a permission given for an earlier version is not reused).
+# Publishing Stage 46b: allowed by the owner (2026-12-11) only if Stage 41–46 content and saves stay protected and CI, isolation and before/after checks all pass.
 # workflow_dispatch only. Deploys ONE site: Stage 41 root, /stage42/–/stage46/ byte-identical to what is live now, plus the Stage 46b trial at /stage46b/.
 name: Pages
 on:

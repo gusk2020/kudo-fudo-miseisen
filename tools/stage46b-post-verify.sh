@@ -5,7 +5,7 @@
 #                                                      and every file listed in /stage46b/deployed-sha256.txt to match the live file
 set -euo pipefail
 MODE=$1; DIR=$2; LIVE=https://gusk2020.github.io/kudo-fudo-miseisen; mkdir -p "$DIR"
-get() { curl -fsS --max-time 60 -H 'Cache-Control: no-cache' "$LIVE/$1"; }
+get() { curl -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 -H 'Cache-Control: no-cache' "$LIVE/$1"; }
 REC="deployed-sha256.txt deployed-note.txt stage43/deployed-sha256.txt stage43/deployed-note.txt stage44/deployed-sha256.txt stage44/deployed-note.txt stage45/deployed-sha256.txt stage45/deployed-note.txt stage46/deployed-sha256.txt stage46/deployed-note.txt"
 if [ "$MODE" = before ]; then
   get stage46/deployed-sha256.txt > "$DIR/record46live.txt"
