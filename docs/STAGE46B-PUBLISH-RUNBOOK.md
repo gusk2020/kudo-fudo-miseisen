@@ -71,5 +71,5 @@ These run in `.github/workflows/stage46b-preview-package.yml` on every push to `
 
 ## Recovery (rollback)
 - **The live site is now deployed from** `claude/release-pages-stage46btrial-84323bd` (`8e49c65`).
-- **To remove only Stage 46b:** run "Pages" on `claude/release-pages-stage46trial-39b7b73` (head `2699fe4`, the current live configuration). Then `tools/stage46-post-verify.sh after` with the Stage 46 record.
+- **To remove only Stage 46b:** run "Pages" on `claude/release-pages-stage46trial-39b7b73` (head `2699fe4`, the previous safe configuration). Then `tools/stage46-post-verify.sh after` with the Stage 46 record.
 - **No save is deleted in any direction.** Stage 46b saves stay in the player's browser under `stage46btrial` names.
