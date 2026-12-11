@@ -1,6 +1,6 @@
 # Stage 46b — the opening line is drawn freely (no fixed start or end)
 
-Follows Stage 46 (Issue #103, PR #104). Branch `claude/s46-opening-free`, Draft PR against `claude/s46-special`. Not published: publishing needs separate permission from the owner.
+Follows Stage 46 (Issue #103, PR #104). Branch `claude/s46-opening-free`, Draft PR against `claude/s46-special`. Published 2026-12-11 as an independent trial at https://gusk2020.github.io/kudo-fudo-miseisen/stage46b/ (record: `docs/STAGE46B-PUBLISH-RUNBOOK.md`).
 
 ## What the player reported (Pixel 7a)
 
@@ -93,5 +93,8 @@ The owner asked that the 1800 opening (国道1号 / 国鉄1号線) **and** the r
 ## Not done / handoff
 
 - The Pixel 7a has not been checked.
-- Publishing: not done. A trial build would use the same pattern as Stage 46 (its own path and its own storage names) and needs the owner's permission.
+- Published at /stage46b/ (storage names `stage46btrial`), from the frozen branch `claude/release-pages-stage46btrial-84323bd`. Rollback: run Pages on `claude/release-pages-stage46trial-39b7b73`.
+- **AI handoff:**
+  - PR #105 is still Draft; do not merge to main or mark Ready without the owner.
+  - Open question to the owner: "首都と副首都のどちらか" was read as "the capital and at least one sub-capital", which is spec 3. If they mean "the capital OR a sub-capital", the change is `seats46` in `src/sim/special46.ts`.
 - The old `previewNational` rule is still used by 1950-start games. That is deliberate (old flow, old saves).
