@@ -14,6 +14,11 @@
  */
 import type { Vec } from "../core/types";
 import { lineDist, nearestLandCell } from "./ceremony";
+import { DEFAULT_CAPITAL, prefOfSeat } from "../core/seat";
+import { FICTION45, TRACK45 } from "./track45";
+import { TECH_K, WATER_K } from "./tech";
+import { ERA, eraLabel } from "./types";
+import { ERAS, eraKeyOf } from "./eras";
 import { homeCity, subCity } from "./ceremony";
 import { designate, ev, routeOfficial } from "./engine";
 import { makeFerryAt, maxFerryKm, nearTown } from "./ferry";
@@ -42,7 +47,7 @@ export interface Gap46 { where: string; km: number; reason: string }
 export interface Seats46 { capital: boolean; sub: boolean; sub2: boolean; palace: boolean; any: boolean; ok: boolean; text: string }
 export interface Preview46 {
   ok: boolean; reasons: string[]; cells: number[]; path: Vec[]; lengthKm: number; passes: string[]; maxGradePct: number; endName: string;
-  p46: true; kind: Kind46; sym: string | null; from?: string;
+  p46: true; kind: Kind46; sym: string | null; from?: string; opening?: true;
   runs: number[][]; cross: Cross46[]; dropped: Gap46[]; filled: { n: number; km: number }; seats: Seats46; note: string;
   segments: { cells: number[]; ferry: boolean }[]; ferries: { from: string; to: string; km: number }[]; to: string;
 }
@@ -330,14 +335,17 @@ function apply46(sim: SimState, w: World, p: Preview46): Built46 {
     reviewTrack45(sim, year);
     return { ok: true, reason: "", routeId: r.id, sym: p.sym, newKm: Math.round(L.newKm), reusedKm: Math.round(L.reusedKm), restoredKm: Math.round(L.restoredKm), finishedKm: Math.round(L.finishedKm), costBu, sections: new Set(walk.map((x) => x.edgeId)).size, repeated: walk.length - new Set(walk.map((x) => x.edgeId)).size, loop: isLoop(sim, walk), dropped: p.dropped, filled: p.filled, terminated: null, spurs: 0 };
   }
-  const terminated = terminate46(sim, w), sym = nextSpecial(sim, year); if (!sym) return no("特殊路線の記号はすべて使われています");
+  const opening = !!p.opening;   // the opening ceremony of the game (国道1号 / 国鉄1号線): no previous line to stop, its fixed number, free of charge
+  if (opening && sim.ceremonyDone) return no("開通の儀はもう終わっています");
+  const terminated = opening ? null : terminate46(sim, w), sym = opening ? "1" : nextSpecial(sim, year); if (!sym) return no("特殊路線の記号はすべて使われています");
   const label = specialFullNameFor(sim, sym), L = lay46(sim, w, p, label);
   let ids = L.ids; const trunk = p.kind === "branch" && p.from ? specialRoutes(sim)[p.from] : null;
   if (trunk) { const have = new Set(trunk.edges.map((x) => x.edgeId)); ids = ids.filter((id) => !have.has(id)); if (!ids.length) return no("分岐する区間がありません(すでに路線の上です)"); }
   const home = homeCity(w, sim.capital), startNode = home ? Object.values(sim.nodes).find((n) => n.cell === home.cell)?.id : undefined;
   const walk = coverWalk(sim, ids, startNode); if (!walk) return no("区間がひとつにつながりません");
-  const text = trunk ? `${specialFullNameFor(sim, p.from!)}の支線` : `${(p.passes[0] ?? "").replace(/市$/, "")}〜${(p.passes[p.passes.length - 1] ?? "").replace(/市$/, "")}`;
-  const cause = trunk ? `特殊号線の分岐(${specialFullNameFor(sim, p.from!)}から)` : `開通の儀(${label})`;
+  const seatEnd = opening ? [p.seats.sub ? subCity(w, sim.subCapital) : null, p.seats.sub2 && sim.subCapital2 ? subCity(w, sim.subCapital2) : null].find(Boolean) : null;   // (the opening: named capital〜sub-capital, as the old rule named it; the line itself is what was drawn)
+  const text = trunk ? `${specialFullNameFor(sim, p.from!)}の支線` : opening && home && seatEnd ? `${home.name.replace(/市$/, "")}〜${seatEnd.name.replace(/市$/, "")}` : `${(p.passes[0] ?? "").replace(/市$/, "")}〜${(p.passes[p.passes.length - 1] ?? "").replace(/市$/, "")}`;
+  const cause = trunk ? `特殊号線の分岐(${specialFullNameFor(sim, p.from!)}から)` : opening ? "開通の儀" : `開通の儀(${label})`;
   let r: SimRoute | null;
   if (!sim.jnr45 && (sym === "0" || sym === "1")) { r = designate(sim, walk, "national", "JP", text, cause, false, Number(sym)); }   // (a road game's 国道1号 / 国道0号 keep their numbers, as before)
   else r = designateSpecial(sim, walk, sym, text, cause);
@@ -345,6 +353,7 @@ function apply46(sim: SimState, w: World, p: Preview46): Built46 {
   if (trunk) (r as SimRoute & { branchOf?: string }).branchOf = p.from;
   (r as SimRoute & { s46?: true }).s46 = true;
   settleProjects(sim, new Set(L.ids));
+  if (opening) return opened46(sim, r, L, walk, p);
   const costBu = cost46(L); owe46(sim, costBu);
   const uniq = new Set(walk.map((x) => x.edgeId)).size;
   r.history.push({ month: sim.month, grade: r.grade, number: r.number, scope: r.scope, text: `開通の儀で即日全線開通(新設${Math.round(L.newKm)}km・既存の転用${Math.round(L.reusedKm)}km・復旧${Math.round(L.restoredKm)}km${L.finishedKm ? `・工事中区間の完成${Math.round(L.finishedKm)}km` : ""})` });
@@ -352,6 +361,32 @@ function apply46(sim: SimState, w: World, p: Preview46): Built46 {
   reviewTrack45(sim, year);
   return { ok: true, reason: "", routeId: r.id, sym, newKm: Math.round(L.newKm), reusedKm: Math.round(L.reusedKm), restoredKm: Math.round(L.restoredKm), finishedKm: Math.round(L.finishedKm), costBu, sections: uniq, repeated: walk.length - uniq, loop: isLoop(sim, walk), dropped: p.dropped, filled: p.filled, terminated, spurs: 0 };
 }
+/** The opening ceremony's own record (the game's first special line: no cost owed, the clock starts after it). */
+function opened46(sim: SimState, r: SimRoute, L: { newKm: number; reusedKm: number; restoredKm: number; finishedKm: number }, walk: RouteEdgeRef[], p: Preview46): Built46 {
+  const uniq = new Set(walk.map((x) => x.edgeId)).size, loop = isLoop(sim, walk);
+  ev(sim, "ceremony", sim.stage3 ? `開通の儀。${eraLabel(1950, eraKeyOf(sim.era))}(1950年)。${ERAS[eraKeyOf(sim.era)].summary}` : `開通の儀。${ERA.name}6年(1950)、${ERA.note}`, `プレイヤーが${routeOfficial(r)}を描いた(描き始め・描き終わりは自由。${p.seats.text})`, {});
+  r.history.push({ month: sim.month, grade: r.grade, number: r.number, scope: r.scope, text: `開通の儀で開通(描かれた線のとおり。新設${Math.round(L.newKm)}km・既存の転用${Math.round(L.reusedKm)}km${loop ? "・環状" : ""})` });
+  ev(sim, "ceremony", `${routeOfficial(r)}が象徴の道として開通(${p.seats.text}${p.filled.n ? `・途切れ${p.filled.n}か所を自動でつないだ` : ""}${p.cross.length ? `・橋/トンネル/航路${p.cross.length}か所` : ""})`, "開通の儀", { route: r.id });
+  if (sim.jnr45) ev(sim, "ceremony", `${routeOfficial(r)}は${TRACK45[0].label}として開業(${FICTION45})`, TRACK45[0].note, { route: r.id });
+  sim.ceremonyDone = true;
+  return { ok: true, reason: "", routeId: r.id, sym: "1", newKm: Math.round(L.newKm), reusedKm: Math.round(L.reusedKm), restoredKm: Math.round(L.restoredKm), finishedKm: Math.round(L.finishedKm), costBu: 0, sections: uniq, repeated: walk.length - uniq, loop, dropped: p.dropped, filled: p.filled, terminated: null, spurs: 0 };
+}
+/**
+ * The opening ceremony of a Stage 46 game (the first line, 国道1号 / 国鉄1号線), drawn under the same free rules as every later special line: begun and ended anywhere, any order,
+ * overlaps, loops, gaps joined -- judged only when it is done (the capital and at least one sub-capital on it). The game does not exist yet while it is drawn, so the preview runs on an
+ * empty stand-in with the chosen seats and the game's rules (`openingStub46`); the ceremony itself plans again on the real network (`performOpening46`).
+ */
+export interface OpeningSeats46 { capital?: string; sub?: string; sub2?: string; palace?: { pref: string; pos: Vec }; rail: boolean; startYear: number; techK?: number }
+export function openingStub46(o: OpeningSeats46): SimState {
+  const cap = prefOfSeat(o.capital), sub = prefOfSeat(o.sub), sub2 = prefOfSeat(o.sub2);
+  return { s46: true, s44: true, s45: true, special41: true, special60: true, stage3: true, startYear: o.startYear, month: 0, next: { node: 0, edge: 0, route: 0, project: 0, event: 0 }, nodes: {}, edges: {}, routes: {}, projects: {}, events: [], ceremonyDone: false, tech: { k: o.techK ?? TECH_K, wk: WATER_K },
+    ...(cap && cap !== DEFAULT_CAPITAL ? { capital: cap } : {}), ...(sub ? { subCapital: sub } : {}), ...(sub2 ? { subCapital2: sub2 } : {}), ...(o.palace ? { palace: o.palace } : {}), ...(o.rail ? { jnr45: true } : {}) } as unknown as SimState;
+}
+/** Only the seat rule is unmet (the drawing itself plans): the line is still being drawn, not wrong -- the screen shows progress, not an error, until the player confirms. */
+export const seatOnly46 = (p: unknown): boolean => { const q = p as Preview46 | null; return !!q?.p46 && !q.ok && q.reasons.length === 1 && !!q.seats?.text && q.reasons[0] === q.seats.text; };
+const asOpening = (p: Preview46): Preview46 => ({ ...p, sym: "1", opening: true });
+export function previewOpening46(w: World, o: OpeningSeats46, strokes: Vec[][]): Preview46 { return asOpening(preview46(openingStub46(o), w, strokes, "new")); }
+export function performOpening46(sim: SimState, w: World, strokes: Vec[][]): Built46 { return perform46(sim, w, asOpening(preview46(sim, w, strokes, "new"))); }
 const cost46 = (L: { newKm: number; restoredKm: number; finishedKm: number; crossKm: number }) => Math.round((L.newKm * NEW_BU + L.restoredKm * RESTORE_BU + L.finishedKm * FINISH_BU + L.crossKm * CROSS_BU_PER_KM) * 100) / 100;
 /** A walk that ends where it began and uses no section twice is a loop (環状). */
 function isLoop(sim: SimState, walk: RouteEdgeRef[]): boolean {
