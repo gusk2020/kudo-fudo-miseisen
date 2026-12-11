@@ -367,7 +367,7 @@ function opened46(sim: SimState, r: SimRoute, L: { newKm: number; reusedKm: numb
   ev(sim, "ceremony", sim.stage3 ? `開通の儀。${eraLabel(1950, eraKeyOf(sim.era))}(1950年)。${ERAS[eraKeyOf(sim.era)].summary}` : `開通の儀。${ERA.name}6年(1950)、${ERA.note}`, `プレイヤーが${routeOfficial(r)}を描いた(描き始め・描き終わりは自由。${p.seats.text})`, {});
   r.history.push({ month: sim.month, grade: r.grade, number: r.number, scope: r.scope, text: `開通の儀で開通(描かれた線のとおり。新設${Math.round(L.newKm)}km・既存の転用${Math.round(L.reusedKm)}km${loop ? "・環状" : ""})` });
   ev(sim, "ceremony", `${routeOfficial(r)}が象徴の道として開通(${p.seats.text}${p.filled.n ? `・途切れ${p.filled.n}か所を自動でつないだ` : ""}${p.cross.length ? `・橋/トンネル/航路${p.cross.length}か所` : ""})`, "開通の儀", { route: r.id });
-  if (sim.jnr45) ev(sim, "ceremony", `${routeOfficial(r)}は${TRACK45[0].label}として開業(${FICTION45})`, TRACK45[0].note, { route: r.id });
+  if (sim.jnr45) { reviewTrack45(sim, sim.startYear); ev(sim, "ceremony", `${routeOfficial(r)}は${TRACK45[0].label}として開業(${FICTION45})`, TRACK45[0].note, { route: r.id }); }
   sim.ceremonyDone = true;
   return { ok: true, reason: "", routeId: r.id, sym: "1", newKm: Math.round(L.newKm), reusedKm: Math.round(L.reusedKm), restoredKm: Math.round(L.restoredKm), finishedKm: Math.round(L.finishedKm), costBu: 0, sections: uniq, repeated: walk.length - uniq, loop, dropped: p.dropped, filled: p.filled, terminated: null, spurs: 0 };
 }

@@ -449,7 +449,7 @@ export class App {
   private onHonshu(w: Vec) { return pointInPolygon(w, worldParts("honshu", this.s.bodies.honshu)[0]); }
   toolMove(w: Vec, sc: Vec) {
     const g = this.grab; if (!g) return;
-    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { if (dist(g.pts[g.pts.length - 1], w) >= 8 / this.r.view.zoom) { g.pts.push(w); this.cerLive = g.pts; this.renderRoads(); } return; }
+    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { g.tail = w; if (dist(g.pts[g.pts.length - 1], w) >= 8 / this.r.view.zoom) { g.pts.push(w); this.cerLive = g.pts; this.renderRoads(); } return; }
     if (g.t === "cer-move") { g.strokes[g.si][g.i] = w; g.moved = true; const d = this.cerDraft[g.kind as CerKind]; if (d) { d.strokes = g.strokes; d.pts = d.strokes.flat(); } this.renderRoads(); return; }
     if (g.t === "pick" || g.t === "why" || g.t === "seatpick" || g.t === "rangepick" || g.t === "createpick") { g.w = w; return; }
     if (g.t === "pull" || g.t === "bulge" || g.t === "dent") {
@@ -472,7 +472,7 @@ export class App {
   toolEnd() {
     const g = this.grab; this.grab = null; if (!g) return;
     this.pending = null; this.cerLive = null;
-    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { this.finishDraw(g.kind, g.pts); return; }
+    if (g.t === "cer-kokudo1" || g.t === "cer-fudo1" || g.t === "cer-kokudo0") { if (g.tail && dist(g.pts[g.pts.length - 1], g.tail) > 0) g.pts.push(g.tail); this.finishDraw(g.kind, g.pts); return; }   // (Stage 46b: the line ends where the finger lifted, not at the last 8-px sample -- the end is free and judged)
     if (g.t === "cer-move") { if (g.moved) this.cerCommit(g.kind, g.strokes, g.before); else this.renderRoads(); return; }
     if (g.t === "seatpick") { this.tapSeat(g.w); return; }
     if (g.t === "rangepick") { this.pickRangeAt(g.w); return; }
@@ -1330,7 +1330,7 @@ export class App {
     if (n === 0) { tb.classList.add("compact"); this.buildTerrainEdit(tb); }
     else if (n === 1 || n === 2) this.buildSetupTabs(tb);
     else if (n === 3) {
-      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, this.freeOpening() ? `${this.firstLineName()}を描く: 起点・終点は自由(どこから描き始めても、どこで終えても構いません)。描き終えたら首都と副首都(2か所なら1か所以上)を通っているか判定します。皇居は任意${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}` : `${this.firstLineName()}を描く: 起点=首都の県庁所在地、終点=副首都${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}`));
+      tb.append(h("div", { id: "mode-label", role: "status", "aria-live": "polite", "data-tool": this.tool }, this.freeOpening() ? `${this.firstLineName()}を描く: 起点・終点は自由。首都と副首都を通れば開通${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}` : `${this.firstLineName()}を描く: 起点=首都の県庁所在地、終点=副首都${this.firstLineName() === "国鉄1号線" ? "(1800年は馬が引く石の案内路。架空の先行技術)" : ""}`));
       this.buildCerControls(tb, false);
     } else {
       const box = h("div", { id: "wiz-review", class: "wiz-review" });

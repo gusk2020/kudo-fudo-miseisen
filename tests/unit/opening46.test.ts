@@ -76,6 +76,7 @@ describe("Stage 46b: the opening line is drawn freely and judged at the end", ()
     const { route } = open(sim, w, [line(T, M), line(K, O), line(K, T)]);   // starts at 東京 but goes the other way first, the sub-capital reached on a separate stroke
     expect(route.grade).toBe("jnr"); expect(route.special).toBe("1"); expect(sim.events.some((e) => e.text.includes("国鉄1号線は") || e.text.includes("として開業"))).toBe(true);
     expect(near(w, sim, route.id, M)).toBe(true); ok(sim);
+    const secs = route.edges.map((x) => sim.edges[x.edgeId]).filter((e) => e.facility !== "ferry"); expect(secs.length).toBeGreaterThan(0); expect(secs.every((e) => e.mode === "rail" && e.horse45 === 0), "every section a stone guideway").toBe(true);
     const back = sanitizeSim(JSON.parse(JSON.stringify(sim))).sim!; const r2 = specialRoutes(back)["1"]; expect(r2.grade).toBe("jnr"); expect(r2.edges).toEqual(route.edges); expect(r2.history.map((h) => h.text)).toEqual(route.history.map((h) => h.text)); ok(back);
   });
   it("after the free opening, the next special line (Stage 46) still opens at once; the opening line is the one before it", () => {

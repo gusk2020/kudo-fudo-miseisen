@@ -11,6 +11,7 @@ const server = http.createServer((req, res) => {
 }).listen(PORT);
 /** --origin https://gusk2020.github.io runs the same checks against the LIVE site (after a deployment); default: the local copy served above */
 const ORIGIN = arg("--origin", `http://localhost:${PORT}`);
+const NS = arg("--ns", "stage46trial");   // (Stage 46b: the same checks on the /stage46b/ build, under its own storage names)
 const results = []; const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log((ok ? "PASS " : "FAIL ") + name + (detail ? "  " + detail : "")); };
 const kfm = (page, f) => page.evaluate(`(() => { const a = window.__kfm; return (${f})(a); })()`);
 const pos = (page, n) => kfm(page, `a => a.world.cities.find((c) => c.name === '${n}').pos`), scr = (page, p) => page.evaluate((q) => window.__kfm.r.worldToScreen(q), p);
@@ -57,7 +58,7 @@ try {
     const comp = await kfm(page, "a => { const s = a.sim, es = Object.values(s.edges), c = es.filter((e) => (e.facilityName ?? '').endsWith('併設)')), kinds = {}; for (const e of c) { const k = (e.mode ?? 'road') + ':' + (e.standard ?? ''); kinds[k] = (kinds[k] ?? 0) + 1; } const openC = c.filter((e) => e.built >= 1 && e.state === 'open'); const base = openC.filter((e) => es.some((f) => f !== e && f.facility === e.facility && f.cells[0] === e.cells[0] && f.cells[f.cells.length - 1] === e.cells[e.cells.length - 1] && !(f.facilityName ?? '').endsWith('併設)'))).length; a.renderRoads(); return { year: s.startYear + Math.floor(s.month / 12), all: c.length, open: openC.length, onBase: base, kinds }; }");
     check(`[${stance}] structures are built beside existing bridges / tunnels (併設), each beside its own link`, comp && comp.open > 0 && comp.onBase === comp.open, JSON.stringify(comp));
     const st = await page.evaluate(async () => ({ ls: Object.keys(localStorage), dbs: (await indexedDB.databases()).map((d) => d.name) }));
-    check(`[${stance}] storage: only stage46trial names (no bare kfm., no other trial's)`, st.ls.every((k) => !k.startsWith("kfm") || k.startsWith("kfm-stage46trial.")) && st.dbs.every((n) => !n.startsWith("kfm") || n === "kfm-stage1-stage46trial"), JSON.stringify(st));
+    check(`[${stance}] storage: only ${NS} names (no bare kfm., no other trial's)`, st.ls.every((k) => !k.startsWith("kfm") || k.startsWith(`kfm-${NS}.`)) && st.dbs.every((n) => !n.startsWith("kfm") || n === `kfm-stage1-${NS}`), JSON.stringify(st));
     check(`[${stance}] no page errors`, errs.length === 0, errs.join(" | ")); await ctx.close();
   }
 } finally { await b.close(); server.close(); }
