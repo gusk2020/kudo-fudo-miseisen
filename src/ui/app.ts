@@ -29,7 +29,8 @@ import { PREF_IDS, prefOfSeat, palaceWorld, prefName as seatPrefName, prefPoint,
 import { dist, pointInPolygon, pointSegDist, rot as rotv, simplifyLine } from "../core/geom";
 import { exportGame, getRaw, idbCpStore, listOldData, listSlots, slotMeta, loadGame, makeSave, mapStateHash, parseSave, putRaw, saveGame, validateSimAgainstWorld } from "../core/save2";
 import { assignBranch, checkpointDue, ensureIdentity, identityOf, inHistory, listCheckpoints, markCheckpoint, readCheckpoint, writeCheckpoint, type CpEntry } from "../sim/checkpoint";
-import { PORT_COL2 } from "../render/roads";
+import { PORT_COL2, kindOf } from "../render/roads";
+import { sharedGroups46 } from "../render/shared46";
 import { AIR_LOCAL_STYLE, AIR_TRUNK_STYLE, SEA_LOCAL_STYLE, SEA_TRUNK_STYLE, edgeStyle, hex, type Kind } from "../render/style24";
 import { Store, featureWorldPos, LAYER_KEYS, LAYER_LABELS, ROAD_LAYER_KEYS, defaultState, realState } from "../core/state";
 import { suggestRidge } from "../core/suggest";
@@ -1610,6 +1611,20 @@ export class App {
     line(`需要(${unit}): 旅客の通過${Math.round(e.through)}・沿線${Math.round(e.local)}${sim.stage3 ? ` ／ 貨物${Math.round(e.freight)}` : ""} ／ 通過のピーク${Math.round(e.peakThrough)} ／ 需要ゼロ${e.zeroYears}年`, "why-demand");
     if (e.bypassedBy.length) line(`旧道: ${e.bypassedBy.map((id) => `${nm(sim.edges[id]?.a)}〜${nm(sim.edges[id]?.b)}`).join("、")}のバイパス開通で通過交通が移った。沿線需要${Math.round(e.local)}台/日${e.local >= 40 ? "が残るため管理継続" : "は小さい"}`, "why-old");
     if (e.bypassOf.length) line("バイパス・新道: 旧道の通過交通を引き受けている", "why-new");
+    if ((e.facility === "bridge" || e.facility === "tunnel") && e.cells.length >= 2) {   // Stage 46c: the lines that share this bridge / tunnel (drawn as one structure on the map)
+      const all = Object.values(sim.edges).filter((x) => (x.facility === "bridge" || x.facility === "tunnel") && x.built >= 1 && x.state !== "lost" && x.state !== "closed");
+      const grp = sharedGroups46(all.includes(e) ? all : [...all, e], (c) => w.cellPos(c)).get(e.id), fac = e.facility === "tunnel" ? "トンネル" : "橋";
+      if (grp && grp.members.length > 1) {
+        body.append(h("h3", { id: "why-shared-head" }, `この${fac}を通る交通(${grp.members.length}本・地図では1本で表示)`));
+        const KL: Record<string, string> = { road: "道路", hwy: "高速道路", rail: "鉄道", hsr: "新幹線", maglev: "リニア" };
+        grp.members.forEach((id, i) => {
+          const m = sim.edges[id]; if (!m) return; const rs = Object.values(sim.routes).filter((r) => r.active && (r.edges.some((x) => x.edgeId === id) || r.oldEdges.includes(id)));
+          const yr = m.builtMonth !== null ? `${monthToYM(sim.startYear, m.builtMonth).year}年〜` : "", hist = m.hist.slice(-3).map((hh) => `${ymLabel(sim.startYear, hh.m)} ${hh.t}`).join(" ／ ");
+          body.append(h("div", { class: "issue", id: "why-shared-" + i }, h("b", {}, `${KL[kindOf(m)] ?? "道路"}`), ` ${rs.length ? rs.map((r) => routeOfficial(r)).join("・") : m.mode === "rail" ? sim.operators[m.op ?? "jnr"]?.name ?? "鉄道" : "指定なし"} ${yr}${id === e.id ? "(表示中)" : ""}`,
+            hist ? h("br") : "", hist ? h("small", {}, hist) : "", id === e.id ? "" : h("button", { type: "button", class: "why-shared-pick", onclick: () => { this.selEdge = id; this.renderRoads(); this.buildSheet(); } }, "この路線を見る")));
+        });
+      }
+    }
     body.append(h("h3", {}, "この道路の履歴(永続記録)"));
     for (const hh of [...e.hist].reverse()) body.append(h("div", { class: "issue" }, `${ymLabel(sim.startYear, hh.m)} ${hh.t}`));
     const evs = sim.events.filter((x) => x.refs.edge === e.id).slice(-6).reverse(); if (evs.length) { body.append(h("h3", {}, "関連する年表の出来事")); for (const x of evs) body.append(h("div", { class: "issue" }, `${ymLabel(sim.startYear, x.month)} ${x.text}`, h("br"), h("small", {}, `原因: ${x.cause}`))); }
