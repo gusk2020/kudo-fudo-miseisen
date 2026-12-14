@@ -6,6 +6,7 @@ export const SIGN_FONT = 'Arial, "Noto Sans JP", sans-serif, "KfmSym"';
 import { Container, Graphics, Text } from "pixi.js";
 import { edgeShape } from "../sim/network";
 import { sideOffsets46 } from "../sim/parallel46";
+import { sharedGroups46 } from "./shared46";
 import { GRADE_MODE, GRADE_SHORT, NICK_SHORT, modeOf, type EdgeState, type Grade, type SimEdge, type SimState } from "../sim/types";
 import { routeLabel, routeOfficial } from "../sim/engine";
 import type { World } from "../sim/world";
@@ -77,7 +78,7 @@ export class RoadLayer {
   container = new Container(); private last: RoadArgs | null = null; private sig = "";
   // Everything below is created once and reused: creating and destroying Graphics/Text on every redraw leaked ~130 KB each time (Issue #7).
   private g = Object.fromEntries(KEYS.map((k) => [k, new Graphics()])) as Record<string, Graphics>;
-  private nameLayer = new Container(); private names: Text[] = []; private intlTexts: Text[] = []; /** Stage 44: what the last drawing put off the map (tests) */ intlDrawn: { links: number; air: number; sea: number; labels: string[]; spots: { name: string; at: Vec; w: number; h: number; onScreen: boolean; beyondLand: boolean }[] } = { links: 0, air: 0, sea: 0, labels: [] as string[], spots: [] }; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
+  private nameLayer = new Container(); private names: Text[] = []; private intlTexts: Text[] = []; /** Stage 46c: the structures the last drawing grouped (tests): the drawn one of each shared group and the ones it stood for */ sharedDrawn: { reps: string[]; hidden: string[] } = { reps: [], hidden: [] }; /** Stage 44: what the last drawing put off the map (tests) */ intlDrawn: { links: number; air: number; sea: number; labels: string[]; spots: { name: string; at: Vec; w: number; h: number; onScreen: boolean; beyondLand: boolean }[] } = { links: 0, air: 0, sea: 0, labels: [] as string[], spots: [] }; private signLayer = new Container(); private signs: { c: Container; bg: Graphics; t: Text; nk: Text }[] = [];
   constructor() { for (const k of KEYS.filter((k) => k !== "ov")) this.container.addChild(this.g[k]); this.container.addChild(this.signLayer, this.nameLayer, this.g.ov); }
   private nameText(i: number): Text { let t = this.names[i]; if (!t) { t = new Text({ text: "", style: { fontSize: 12, fontWeight: "700", fill: 0x111111, stroke: { color: 0xffffff, width: 3 } } }); this.names[i] = t; this.nameLayer.addChild(t); } return t; }
   private sign(i: number) {
@@ -183,9 +184,10 @@ export class RoadLayer {
     for (const L of sim.intl44?.links ?? []) {
       const d = intlDef(L.id); if (!d) continue; const from = portSite(w, L.anchor); if (!from) continue; const to = toEdge(from, d.dir), open = L.state === "open";
       const road = L.mode !== "rail" && !hide.has("intl:road"), rail = L.mode !== "road" && !hide.has("intl:rail"); if (!road && !rail) continue;
-      const off = road && rail ? px(2.2) : 0, n: Vec = [-d.dir[1] * off, d.dir[0] * off];
-      if (road) seg([from[0] + n[0], from[1] + n[1]], [to[0] + n[0], to[1] + n[1]], open ? 0xd9534f : 0x9a7a7a, open ? 4 : 2, open ? 0.95 : 0.7, open ? 0 : px(6));
-      if (rail) seg([from[0] - n[0], from[1] - n[1]], [to[0] - n[0], to[1] - n[1]], open ? 0x2a2a6a : 0x7a7a9a, open ? 3 : 1.6, open ? 0.95 : 0.7, open ? 0 : px(6));
+      // Stage 46c: a link carrying both a road and a railway is ONE structure on the map: one line, in the railway's colour (the same order as the shared bridges and tunnels,
+      // render/shared46.ts) at the road's width; with only one of the two switched on, that one alone. The ledger keeps both.
+      if (rail) seg(from, to, open ? 0x2a2a6a : 0x7a7a9a, road ? (open ? 4 : 2) : open ? 3 : 1.6, open ? 0.95 : 0.7, open ? 0 : px(6));
+      else seg(from, to, open ? 0xd9534f : 0x9a7a7a, open ? 4 : 2, open ? 0.95 : 0.7, open ? 0 : px(6));
       this.intlDrawn.links++; if (!labelAt.has(d.destName)) labelAt.set(d.destName, { to, from, dir: d.dir });
     }
     // international flights and sea lanes (the busiest few per destination)
@@ -278,14 +280,25 @@ export class RoadLayer {
       const put = (gr: Graphics, pts2: Vec[], s: Stroke) => { if (s.dash) pat(gr, pts2, s.dash.map(px)); else line(gr, pts2); gr.stroke({ width: px(s.width), color: s.colour, alpha: s.alpha, cap: s.cap, join: "round" }); };   // one stroke of a style (style24.ts)
       // level of detail: the whole country shows only the trunk network; regional and local lines appear as you zoom in
       const minRank = zoom < 0.35 ? 3 : zoom < 0.8 ? 2 : 0;
+      /** the layer / zoom / legend filters that decide whether an edge is drawn at all (shared by the drawing loop and the Stage 46c structure grouping) */
+      const hidden = (e: SimEdge) => {
+        const rail = modeOf(e) === "rail", g = best.get(e.id), rank = (g ? GRADE_RANK[g] : 0) + (e.standard === "highgrade" ? 2 : 0) + (rail ? 1 : 0);
+        const isPlan = e.built < 1, isAband = e.built >= 1 && (e.state === "closed" || e.state === "lost");
+        if (rank < minRank && !rail) { if (!(isPlan && zoom >= 0.35 && a.layers.plans)) return true; }   // (Stage 27: every railway the game keeps is drawn at every zoom; only the many local roads thin out as you zoom out)
+        if (rail ? !showRail : !showRoads) { if (!isPlan) return true; }
+        if (isAband && !showAband) return true;
+        return false;
+      };
+      // Stage 46c: a bridge or tunnel shared by several lines (a road bridge with a railway, an expressway, a 新幹線 beside it) is drawn as ONE structure. Display only: the network keeps
+      // every edge, with its own years, traffic and costs. Only the structures visible under the current layers are grouped (render/shared46.ts); なぜ? lists every line on it.
+      const openNow = (e: SimEdge) => e.built >= 1 && (e.state === "open" || e.state === "dormant") && e.facility !== "ferry";
+      this.sharedDrawn = { reps: [], hidden: [] };
+      const shared = sharedGroups46(Object.values(sim.edges).filter((e) => openNow(e) && !hidden(e) && !(hide.size && (hide.has("st:" + e.state) || hide.has("k:" + kindOf(e)) || hide.has("g:" + (best.get(e.id) ?? "none") + ":" + (modeOf(e) === "rail" ? "rail" : "road"))))), (c) => w.cellPos(c), (e) => { const g = best.get(e.id); return g ? GRADE_RANK[g] : 0; });
       for (const e of Object.values(sim.edges)) {
         const eff = { built: e.built, state: e.state, q: e.quality };
         const rail = modeOf(e) === "rail", g = best.get(e.id);
-        const rank = (g ? GRADE_RANK[g] : 0) + (e.standard === "highgrade" ? 2 : 0) + (rail ? 1 : 0);
-        const isPlan = eff.built < 1, isAband = eff.built >= 1 && (eff.state === "closed" || eff.state === "lost");
-        if (rank < minRank && !rail) { if (!(isPlan && zoom >= 0.35 && a.layers.plans)) continue; }   // (Stage 27: every railway the game keeps is drawn at every zoom; only the many local roads thin out as you zoom out)
-        if (rail ? !showRail : !showRoads) { if (!isPlan) continue; }
-        if (isAband && !showAband) continue;
+        const isPlan = eff.built < 1;
+        if (hidden(e)) continue;
         if (e.facility === "ferry" && (isLakeFerry(e) ? hide.has("fac:lake") : hide.has("fac:ferry") || hide.has("sea:" + seaTier(e)))) continue;   // (Stage 43: "sea:trunk" / "sea:local" each on its own switch)
         if (e.facility === "ferry" && isOcean(e) && !(e.through > 50 || (eff.state === "open" && e.peakThrough >= 1 && zoom >= 1.5))) continue;   // Stage 27: an ocean route is drawn while it carries people (any zoom) or, close in, while it is open and has ever been used; resting, closed and never-used ones (several leave 宮崎 and 大分 along the same coast) are in the ledger, not on the map
         if (e.facility === "ferry" && isIslandRoute(e) && (zoom < (eff.state === "open" ? (e.through > 50 ? 0 : 0.3) : 1))) continue;   // Stage 22/26: the many sea routes thin out far away: a resting one only close in, an island route from a middle zoom, an ocean route nobody uses (many leave 宮崎 and 大分 along the same coast) only from zoom 0.8, a busy one always
@@ -301,9 +314,12 @@ export class RoadLayer {
         if (eff.built >= 1 && (eff.state === "open" || eff.state === "dormant")) {   // Stage 27: a resting line is drawn as an open one
           // Stage 23: a bridge is a white deck with a black edge on both sides; a tunnel is a faded line between two black dashed edges. The road or railway itself keeps its own colour on top,
           // so the kind of traffic can be read on the bridge and inside the tunnel; where both share the structure they run side by side (sharedSide).
-          const side = sharedSide.get(e.id) ?? 0, dp = side ? offsetLine(pts, px(side * (wd + 3.2))) : pts, tun = e.facility === "tunnel" && zoom >= 0.35;
-          if (e.facility === "bridge" && zoom >= 0.35) { put(facb, dp, BRIDGE.edge(wd)); put(facb, dp, BRIDGE.deck(wd)); if (zoom >= 0.6) { girders(facb, dp, px(BRIDGE.girderStep), px(wd * 0.5 + 6)); facb.stroke({ width: px(BRIDGE.girder.width), color: BRIDGE.girder.colour }); } }
-          else if (tun) { const d = px(wd * 0.5 + 2.6); for (const sg of [1, -1]) put(fac, offsetLine(dp, sg * d), TUNNEL.edge); }
+          const grp = shared.get(e.id); if (grp && grp.rep !== e.id) { this.sharedDrawn.hidden.push(e.id); continue; }   // (Stage 46c: another line on the same structure is the one drawn)
+          if (grp && grp.members.length > 1) this.sharedDrawn.reps.push(e.id);
+          const deckW = grp && grp.members.length > 1 ? Math.max(wd, ...grp.members.map((id) => { const m = sim.edges[id]; return m ? (modeOf(m) === "rail" ? RAIL_WIDTH_T[TIER_OF[m.standard]] : ROAD_WIDTH[TIER_OF[m.standard]]) * (thin ? 0.6 : 1) : 0; })) : wd;
+          const side = grp ? 0 : sharedSide.get(e.id) ?? 0, dp = side ? offsetLine(pts, px(side * (wd + 3.2))) : pts, tun = e.facility === "tunnel" && zoom >= 0.35;
+          if (e.facility === "bridge" && zoom >= 0.35) { put(facb, dp, BRIDGE.edge(deckW)); put(facb, dp, BRIDGE.deck(deckW)); if (zoom >= 0.6) { girders(facb, dp, px(BRIDGE.girderStep), px(deckW * 0.5 + 6)); facb.stroke({ width: px(BRIDGE.girder.width), color: BRIDGE.girder.colour }); } }
+          else if (tun) { const d = px(deckW * 0.5 + 2.6); for (const sg of [1, -1]) put(fac, offsetLine(dp, sg * d), TUNNEL.edge); }
           const st = edgeStyle(kind, tier, "open", eff.q, { thin, tunnel: tun, undesignated: !g });
           if (rail) {   // every ordinary railway alike (national or private); 新幹線 with a white centre line, リニア with a dashed one
             put(rcas, dp, st.casing!); put(rfill, dp, st.body);
