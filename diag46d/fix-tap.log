@@ -1,0 +1,111 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/tap67.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+tests/e2e/tap67.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+T67 kinds {"seat":1,"sub":1,"capital-big":2,"capital-small":3,"capital-mid":3,"seirei":3,"plain":3,"promoted":3,"no-marker":3}
+
+T67 MISS plain いわき市 z1.2 try 1: the tap was taken, no card
+
+T67 MISS plain いわき市 z2.5 try 1: the tap was taken, no card
+
+T67 MISS plain いわき市 z6 try 1: the tap was taken, no card
+
+T67 MISS no-marker 恵須取 z1.2 try 1: the tap was taken, no card
+
+T67 MISS no-marker 恵須取 z2.5 try 1: the tap was taken, no card
+
+T67 MISS no-marker 恵須取 z6 try 1: the tap was taken, no card
+
+T67 MISS no-marker 対馬市 z1.2 try 1: the tap was taken, no card
+
+T67 MISS no-marker 対馬市 z2.5 try 1: the tap was taken, no card
+
+T67 MISS no-marker 対馬市 z6 try 1: the tap was taken, no card
+
+T67 MISS no-marker 壱岐市 z1.2 try 1: the tap was taken, no card
+
+T67 MISS no-marker 壱岐市 z2.5 try 1: the tap was taken, no card
+
+T67 MISS no-marker 壱岐市 z6 try 1: the tap was taken, no card
+
+T67 results PC size 1280x800 (mouse)
+seat 東京 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z2.5: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z6: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z2.5: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z6: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 名古屋市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 名古屋市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 名古屋市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 神戸市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 神戸市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-big 神戸市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-small 根室市 z1.2: OPEN (in drawn circles false, nearest circle 458px, editable false, reloc false, sheet null, on screen true)
+capital-small 根室市 z2.5: OPEN (in drawn circles false, nearest circle 955px, editable false, reloc false, sheet null, on screen true)
+capital-small 根室市 z6: OPEN (in drawn circles false, nearest circle 2292px, editable false, reloc false, sheet null, on screen true)
+capital-small 富山市 z1.2: OPEN (in drawn circles false, nearest circle 177px, editable false, reloc false, sheet null, on screen true)
+capital-small 富山市 z2.5: OPEN (in drawn circles false, nearest circle 368px, editable false, reloc false, sheet null, on screen true)
+capital-small 富山市 z6: OPEN (in drawn circles false, nearest circle 884px, editable false, reloc false, sheet null, on screen true)
+capital-small 豊原 z1.2: OPEN (in drawn circles false, nearest circle 538px, editable false, reloc false, sheet null, on screen true)
+capital-small 豊原 z2.5: OPEN (in drawn circles false, nearest circle 1122px, editable false, reloc false, sheet null, on screen true)
+capital-small 豊原 z6: OPEN (in drawn circles false, nearest circle 2692px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z1.2: OPEN (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z2.5: OPEN (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z6: OPEN (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 鹿児島市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 鹿児島市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 鹿児島市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 大分市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 大分市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 大分市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 福岡市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 福岡市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seirei 福岡市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain 北九州市 z1.2: OPEN (in drawn circles true r27.2px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain 北九州市 z2.5: OPEN (in drawn circles true r27.2px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain 北九州市 z6: OPEN (in drawn circles true r27.2px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain つくば市 z1.2: OPEN (in drawn circles true r25.5px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain つくば市 z2.5: OPEN (in drawn circles true r25.5px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain つくば市 z6: OPEN (in drawn circles true r25.5px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+plain いわき市 z1.2: closed (in drawn circles false, nearest circle 130px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+plain いわき市 z2.5: closed (in drawn circles false, nearest circle 272px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+plain いわき市 z6: closed (in drawn circles false, nearest circle 652px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+promoted 新座市 z1.2: OPEN (in drawn circles true r15.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 新座市 z2.5: OPEN (in drawn circles true r15.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 新座市 z6: OPEN (in drawn circles true r15.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 昭島市 z1.2: OPEN (in drawn circles true r19.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 昭島市 z2.5: OPEN (in drawn circles true r19.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 昭島市 z6: OPEN (in drawn circles true r19.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 桶川市 z1.2: OPEN (in drawn circles true r16.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 桶川市 z2.5: OPEN (in drawn circles true r16.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+promoted 桶川市 z6: OPEN (in drawn circles true r16.7px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+no-marker 恵須取 z1.2: closed (in drawn circles false, nearest circle 804px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 恵須取 z2.5: closed (in drawn circles false, nearest circle 1676px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 恵須取 z6: closed (in drawn circles false, nearest circle 4022px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 対馬市 z1.2: closed (in drawn circles false, nearest circle 149px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 対馬市 z2.5: closed (in drawn circles false, nearest circle 311px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 対馬市 z6: closed (in drawn circles false, nearest circle 747px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 壱岐市 z1.2: closed (in drawn circles false, nearest circle 80px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 壱岐市 z2.5: closed (in drawn circles false, nearest circle 167px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+no-marker 壱岐市 z6: closed (in drawn circles false, nearest circle 401px, editable false, reloc false, sheet null, on screen true)  [no marker on the map at this zoom: not asserted]
+
+T67 PC size 1280x800 (mouse): 66 taps, 0 did not open the right card
+
+T67 RETRY SUMMARY PC size 1280x800 (mouse): 0 of 66 places needed a second tap (66 taps in all)
+
+  1 passed (2.8m)
+EXIT 0

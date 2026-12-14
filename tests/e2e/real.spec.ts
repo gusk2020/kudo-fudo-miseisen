@@ -40,6 +40,13 @@ async function startReal(page: Page, era = "heisei") {
   await goCeremony(page); await page.waitForFunction(() => (window as any).__kfm.sim, null, { timeout: 90000 });
 }
 
+/** Stage 46d follow-up: wait for a row of the menu without starving it. The menu is built from several awaits (listSlots, the checkpoint list from IndexedDB): ~1-1.5 s on a slow runner. The old poll rebuilt it on EVERY check and read the row 400 ms into the new build, i.e. while the sheet body was empty -- so on a slow runner the row was never seen (diagnosed: diag46d/, the same failure on the pre-grouping base). Build once, only look; rebuild just if the row has not come after `again` ms. Same 90 s limit, same assertions after it. */
+async function waitMenuRow(page: Page, menu: () => Promise<unknown>, sel: string, limitMs = 90000, again = 8000) {
+  await menu(); const t0 = Date.now(); let last = t0;
+  while (Date.now() - t0 < limitMs) { if ((await page.locator(sel).count()) > 0) return; await page.waitForTimeout(250); if (Date.now() - last > again) { last = Date.now(); await menu(); } }
+  throw new Error(`the menu row ${sel} did not appear within ${limitMs} ms`);
+}
+
 test("real Japan opens by default: finalised, step 6, no map-editing controls, era choice before the ceremony", async ({ page }) => {
   await bootReal(page); expect(await app(page, "a => ['X-SADO','X-AWAJI','X-TSUSHIMA','X-IKI','X-OKI'].every((id) => a.world.cityById.has(id))")).toBe(true);
   const errs = watchErrors(page); await bootReal(page);
@@ -968,7 +975,7 @@ test("Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は
   const errs = watchErrors(page); await startReal(page);
   const menu = () => page.evaluate(() => { const a = (window as any).__kfm; if (a.sheet !== "menu") a.openSheet("menu"); else a.buildSheet(); });   // (openSheet on the open sheet would close it)
   /* the checkpoint list is read from IndexedDB when the menu is built, and the save itself is written a moment after `cp.reloc` is set: so the menu is rebuilt until the row is there */
-  const menuHas = (sel: string) => expect.poll(async () => { await menu(); await page.waitForTimeout(400); return page.locator(sel).count(); }, { timeout: 90000 }).toBeGreaterThan(0);
+  const menuHas = (sel: string) => waitMenuRow(page, menu, sel);
   await menu(); await page.waitForSelector("#slot-1"); await page.click("#slot-1 .slot-save"); await page.waitForTimeout(600);
   const slot1 = await page.textContent("#slot-1 .slot-text");
   const jump = (y: number) => page.evaluate((yy) => { const a = (window as any).__kfm, s = a.sim; a.runner.settle(); s.month = (yy - s.startYear) * 12; s.kaigen.next = yy + 40; s.kaigen.pending = null; s.policy.pending = null; s.policy.mode = yy >= 2100 ? "idleAuto" : "auto"; s.speed = 20; }, y);
@@ -1118,7 +1125,7 @@ test("Stage 29: 2050年のセーブポイントを2079年で読み込むと2050�
   await jump(2079); await page.waitForTimeout(1500); await page.evaluate(() => { (window as any).__kfm.sim.speed = 0; }); expect(await year()).toBeGreaterThanOrEqual(2079);
   // an hour has passed since the save: the old code simulated up to 30 years on top of the loaded game
   await page.evaluate(() => { const d0 = Date.now; (Date as any).now = () => d0() + 3600 * 1000; });
-  await expect.poll(async () => { await menu(); await page.waitForTimeout(400); return page.locator("#cp-2050-50y").count(); }, { timeout: 90000 }).toBeGreaterThan(0); await page.evaluate(() => { (window as any).__kfm.sim.__old = true; }); await page.click("#cp-2050-50y .cp-load"); const h = await page.waitForFunction(() => { const a = (window as any).__kfm; return a.sim && !a.sim.__old ? { m: a.sim.month, e: Object.keys(a.sim.edges).length } : false; }, null, { timeout: 90000 }), got = (await h.jsonValue()) as { m: number; e: number };
+  await waitMenuRow(page, menu, "#cp-2050-50y"); await page.evaluate(() => { (window as any).__kfm.sim.__old = true; }); await page.click("#cp-2050-50y .cp-load"); const h = await page.waitForFunction(() => { const a = (window as any).__kfm; return a.sim && !a.sim.__old ? { m: a.sim.month, e: Object.keys(a.sim.edges).length } : false; }, null, { timeout: 90000 }), got = (await h.jsonValue()) as { m: number; e: number };
   expect(got.m - snap.m).toBeGreaterThanOrEqual(0); expect(got.m - snap.m).toBeLessThanOrEqual(12); expect(got.e - snap.e).toBeGreaterThanOrEqual(0); expect(got.e - snap.e).toBeLessThanOrEqual(25);   // the state that was saved: the saved game keeps running (×20), so a few months (and the roads they open) may pass by the time it is read -- never the thirty years the old catch-up added
   await page.waitForTimeout(1500); const after = (await app(page, "a => ({ m: a.sim.month })")) as { m: number }; expect(await year()).toBeLessThanOrEqual(2051); expect(after.m - snap.m).toBeLessThan(24);   // and a time away has not carried it on
   // it plays on from there, a save and a reload keep it, and no event opens twice
