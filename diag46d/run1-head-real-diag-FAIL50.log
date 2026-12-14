@@ -1,0 +1,39 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+ZZREAL FAIL50 {"cp":{"y50":2000,"reloc":0},"sheet":"menu","cpBusy":false,"month":955,"speed":20,"waiting":false,"rows":[],"nb":68,"last":[{"s":79848,"e":81054,"tok":61,"cur":61,"sheet":"menu"},{"s":81296,"e":82535,"tok":62,"cur":62,"sheet":"menu"},{"s":82778,"e":84020,"tok":63,"cur":63,"sheet":"menu"},{"s":84260,"e":85557,"tok":64,"cur":64,"sheet":"menu"},{"s":85737,"e":86812,"tok":65,"cur":65,"sheet":"menu"},{"s":87229,"e":88410,"tok":66,"cur":66,"sheet":"menu"},{"s":88692,"e":89885,"tok":67,"cur":67,"sheet":"menu"},{"s":90122,"e":91365,"tok":68,"cur":68,"sheet":"menu"}],"durs":[1293,1054,1516,1163,1084,1000,1130,1115,1087,1246,1577,1486,1409,1218,1161,1161,1123,1213,1265,1264,1171,1346,1206,1239,1242,1297,1075,1181,1193,1243]}
+
+  1) tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 0
+    Received:   0
+
+    Call Log:
+    - Timeout 90000ms exceeded while waiting on the predicate
+
+      969 |   const menu = () => page.evaluate(() => { const a = (window as any).__kfm; if (a.sheet !== "menu") a.openSheet("menu"); else a.buildSheet(); });   // (openSheet on the open sheet would close it)
+      970 |   /* the checkpoint list is read from IndexedDB when the menu is built, and the save itself is written a moment after `cp.reloc` is set: so the menu is rebuilt until the row is there */
+    > 971 |   const menuHas = (sel: string) => expect.poll(async () => { await menu(); await page.waitForTimeout(400); return page.locator(sel).count(); }, { timeout: 90000 }).toBeGreaterThan(0);
+          |                                                                                                                                                                     ^
+      972 |   await page.evaluate(() => { const a = (window as any).__kfm; const L: any[] = ((window as any).__bm = []); const t0 = performance.now(); const o = a.buildMenu.bind(a); a.buildMenu = async (...x: any[]) => { const s = Math.round(performance.now() - t0), tok = a.menuTok + 1; try { return await o(...x); } finally { L.push({ s, e: Math.round(performance.now() - t0), tok, cur: a.menuTok, sheet: a.sheet }); } }; });
+      973 |   await menu(); await page.waitForSelector("#slot-1"); await page.click("#slot-1 .slot-save"); await page.waitForTimeout(600);
+      974 |   const slot1 = await page.textContent("#slot-1 .slot-text");
+        at menuHas (/home/user/kfm46d/tests/e2e/zz_real_diag.spec.ts:971:165)
+        at /home/user/kfm46d/tests/e2e/zz_real_diag.spec.ts:977:15
+
+    Error Context: test-results/zz_real_diag-Stage-26-45-自-1a26b-①〜⑤と別に作られ、一覧から再開でき、再読込しても残る/error-context.md
+
+
+  1 failed
+    tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る 
+EXIT 1
