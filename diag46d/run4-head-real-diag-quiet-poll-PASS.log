@@ -1,0 +1,29 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+ZZREAL quiet-found #cp-2000-50y after 2118ms
+
+ZZREAL quiet-found #cp-2100-reloc after 2380ms
+
+ZZREAL samples=40 bad=0
+
+ZZREAL quiet-found #cp-2100-reloc after 1450ms
+
+ZZREAL quiet-found #cp-2000-50y after 1283ms
+
+ZZREAL quiet-found #cp-2100-reloc after 1219ms
+
+ZZREAL quiet-found #cp-2000-50y after 1144ms
+
+ZZREAL quiet-found #cp-2000-50y after 2503ms
+
+  1 passed (53.3s)
+EXIT 0

@@ -1,0 +1,279 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+T67 kinds {"seat":1,"sub":1,"capital-big":2,"capital-small":3,"capital-mid":3,"seirei":3,"plain":3,"promoted":3,"no-marker":3}
+
+ZZRAF seat 東京 z1.2 opened=true attempts=1 maxGap=253
+
+T67 MISS seat 東京 z2.5 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":1,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":44419,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":44420,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":270,"maxGap":266,"n":25,"vis":"visible"}}
+
+T67 MISS seat 東京 z2.5 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":2,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":44419,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":44420,"hidden":false},{"k":"hide","t":47035,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":47296,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":47297,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":256,"maxGap":271,"n":36,"vis":"visible"}}
+
+T67 MISS seat 東京 z2.5 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":3,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":44419,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":44420,"hidden":false},{"k":"hide","t":47035,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":47296,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":47297,"hidden":false},{"k":"hide","t":49877,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":50133,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":50134,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":239,"maxGap":271,"n":47,"vis":"visible"}}
+
+T67 RETRY seat 東京 z2.5: needed 3 taps
+
+ZZRAF seat 東京 z2.5 opened=false attempts=3 maxGap=271
+
+T67 MISS seat 東京 z6 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":1,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":54478,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":54479,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":322,"maxGap":338,"n":61,"vis":"visible"}}
+
+T67 MISS seat 東京 z6 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":2,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":54478,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":54479,"hidden":false},{"k":"hide","t":57404,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":57719,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":57720,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":317,"maxGap":338,"n":71,"vis":"visible"}}
+
+T67 MISS seat 東京 z6 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":3,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":54478,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":54479,"hidden":false},{"k":"hide","t":57404,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":57719,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":57720,"hidden":false},{"k":"hide","t":60594,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":60920,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":60922,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":295,"maxGap":338,"n":81,"vis":"visible"}}
+
+T67 RETRY seat 東京 z6: needed 3 taps
+
+ZZRAF seat 東京 z6 opened=false attempts=3 maxGap=338
+
+T67 MISS sub 大阪市 z1.2 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":1.2,"try":1,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":65573,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":65575,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":292,"maxGap":440,"n":96,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z1.2 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":1.2,"try":2,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":65573,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":65575,"hidden":false},{"k":"hide","t":68520,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":68814,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":68815,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":288,"maxGap":440,"n":107,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z1.2 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":1.2,"try":3,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":65573,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":65575,"hidden":false},{"k":"hide","t":68520,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":68814,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":68815,"hidden":false},{"k":"hide","t":71822,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":72132,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":1.2},{"k":"after","t":72133,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":290,"maxGap":440,"n":118,"vis":"visible"}}
+
+T67 RETRY sub 大阪市 z1.2: needed 3 taps
+
+ZZRAF sub 大阪市 z1.2 opened=false attempts=3 maxGap=440
+
+T67 MISS sub 大阪市 z2.5 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":2.5,"try":1,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":76961,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":76962,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":297,"maxGap":310,"n":134,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z2.5 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":2.5,"try":2,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":76961,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":76962,"hidden":false},{"k":"hide","t":79884,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":80172,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":80174,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":304,"maxGap":312,"n":145,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z2.5 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":2.5,"try":3,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":76961,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":76962,"hidden":false},{"k":"hide","t":79884,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":80172,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":80174,"hidden":false},{"k":"hide","t":83162,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":83460,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":2.5},{"k":"after","t":83461,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":307,"maxGap":317,"n":155,"vis":"visible"}}
+
+T67 RETRY sub 大阪市 z2.5: needed 3 taps
+
+ZZRAF sub 大阪市 z2.5 opened=false attempts=3 maxGap=317
+
+T67 MISS sub 大阪市 z6 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":6,"try":1,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":88001,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":88002,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":337,"maxGap":347,"n":169,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z6 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":6,"try":2,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":88001,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":88002,"hidden":false},{"k":"hide","t":91051,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":91385,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":91386,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":331,"maxGap":347,"n":179,"vis":"visible"}}
+
+T67 MISS sub 大阪市 z6 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"sub","name":"大阪市","zoom":6,"try":3,"d":{"name":"大阪市","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":88001,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":88002,"hidden":false},{"k":"hide","t":91051,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":91385,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":91386,"hidden":false},{"k":"hide","t":94353,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":94694,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-27","zoom":6},{"k":"after","t":94695,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"大阪市(副首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":352,"maxGap":354,"n":189,"vis":"visible"}}
+
+T67 RETRY sub 大阪市 z6: needed 3 taps
+
+ZZRAF sub 大阪市 z6 opened=false attempts=3 maxGap=354
+
+T67 MISS capital-mid 岡山市 z1.2 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":1.2,"try":1,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28.000000000000004,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":99775,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":99777,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":276,"maxGap":374,"n":205,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z1.2 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":1.2,"try":2,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28.000000000000004,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":99775,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":99777,"hidden":false},{"k":"hide","t":102554,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":102835,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":102836,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":280,"maxGap":374,"n":216,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z1.2 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":1.2,"try":3,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28.000000000000004,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":99775,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":99777,"hidden":false},{"k":"hide","t":102554,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":102835,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":102836,"hidden":false},{"k":"hide","t":105700,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":105988,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":1.2},{"k":"after","t":105989,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":281,"maxGap":374,"n":227,"vis":"visible"}}
+
+T67 RETRY capital-mid 岡山市 z1.2: needed 3 taps
+
+ZZRAF capital-mid 岡山市 z1.2 opened=false attempts=3 maxGap=374
+
+T67 MISS capital-mid 岡山市 z2.5 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":2.5,"try":1,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":110801,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":110802,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":288,"maxGap":315,"n":242,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z2.5 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":2.5,"try":2,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":110801,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":110802,"hidden":false},{"k":"hide","t":113239,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":113527,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":113528,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":295,"maxGap":315,"n":252,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z2.5 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":2.5,"try":3,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":110801,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":110802,"hidden":false},{"k":"hide","t":113239,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":113527,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":113528,"hidden":false},{"k":"hide","t":116460,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":116757,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":2.5},{"k":"after","t":116758,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":302,"maxGap":315,"n":262,"vis":"visible"}}
+
+T67 RETRY capital-mid 岡山市 z2.5: needed 3 taps
+
+ZZRAF capital-mid 岡山市 z2.5 opened=false attempts=3 maxGap=315
+
+T67 MISS capital-mid 岡山市 z6 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":6,"try":1,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":121455,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":121456,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":311,"maxGap":336,"n":277,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z6 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":6,"try":2,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":121455,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":121456,"hidden":false},{"k":"hide","t":124237,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":124553,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":124554,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":311,"maxGap":336,"n":287,"vis":"visible"}}
+
+T67 MISS capital-mid 岡山市 z6 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"岡山市","zoom":6,"try":3,"d":{"name":"岡山市","sx":640,"sy":400,"inCircles":true,"radPx":28,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":121455,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":121456,"hidden":false},{"k":"hide","t":124237,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":124553,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":124554,"hidden":false},{"k":"hide","t":127444,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":127769,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-33","zoom":6},{"k":"after","t":127770,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"岡山市(政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":313,"maxGap":341,"n":297,"vis":"visible"}}
+
+T67 RETRY capital-mid 岡山市 z6: needed 3 taps
+
+ZZRAF capital-mid 岡山市 z6 opened=false attempts=3 maxGap=341
+
+ZZRAF capital-mid 長崎市 z1.2 opened=true attempts=1 maxGap=328
+
+ZZRAF capital-mid 長崎市 z2.5 opened=true attempts=1 maxGap=188
+
+ZZRAF capital-mid 長崎市 z6 opened=true attempts=1 maxGap=214
+
+T67 MISS capital-mid 津市 z1.2 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":1.2,"try":1,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":140614,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":140616,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":274,"maxGap":429,"n":351,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z1.2 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":1.2,"try":2,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":140614,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":140616,"hidden":false},{"k":"hide","t":143364,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":143635,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":143636,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":318,"maxGap":429,"n":362,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z1.2 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":1.2,"try":3,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":140614,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":140616,"hidden":false},{"k":"hide","t":143364,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":143635,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":143636,"hidden":false},{"k":"hide","t":146502,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":146772,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":1.2},{"k":"after","t":146773,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":291,"maxGap":429,"n":373,"vis":"visible"}}
+
+T67 RETRY capital-mid 津市 z1.2: needed 3 taps
+
+ZZRAF capital-mid 津市 z1.2 opened=false attempts=3 maxGap=429
+
+T67 MISS capital-mid 津市 z2.5 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":2.5,"try":1,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":151593,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":151595,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":296,"maxGap":331,"n":389,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z2.5 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":2.5,"try":2,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":151593,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":151595,"hidden":false},{"k":"hide","t":154494,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":154791,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":154792,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":282,"maxGap":331,"n":400,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z2.5 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":2.5,"try":3,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":151593,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":151595,"hidden":false},{"k":"hide","t":154494,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":154791,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":154792,"hidden":false},{"k":"hide","t":157692,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":157984,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":2.5},{"k":"after","t":157985,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":296,"maxGap":331,"n":411,"vis":"visible"}}
+
+T67 RETRY capital-mid 津市 z2.5: needed 3 taps
+
+ZZRAF capital-mid 津市 z2.5 opened=false attempts=3 maxGap=331
+
+T67 MISS capital-mid 津市 z6 try 1: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":6,"try":1,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":162832,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":162833,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":294,"maxGap":323,"n":426,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z6 try 2: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":6,"try":2,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":162832,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":162833,"hidden":false},{"k":"hide","t":165572,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":165868,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":165871,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":299,"maxGap":323,"n":437,"vis":"visible"}}
+
+T67 MISS capital-mid 津市 z6 try 3: the tap was taken, no card
+
+ZZTAP {"kind":"capital-mid","name":"津市","zoom":6,"try":3,"d":{"name":"津市","sx":640,"sy":400,"inCircles":true,"radPx":23.051788947622605,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":162832,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":162833,"hidden":false},{"k":"hide","t":165572,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":165868,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":165871,"hidden":false},{"k":"hide","t":168880,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":169213,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-24","zoom":6},{"k":"after","t":169214,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"津市","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":308,"maxGap":336,"n":447,"vis":"visible"}}
+
+T67 RETRY capital-mid 津市 z6: needed 3 taps
+
+ZZRAF capital-mid 津市 z6 opened=false attempts=3 maxGap=336
+
+T67 results PC size 1280x800 (mouse)
+seat 東京 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z2.5: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z6: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z1.2: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z2.5: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z6: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z1.2: closed (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z2.5: closed (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 岡山市 z6: closed (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z1.2: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z2.5: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 長崎市 z6: OPEN (in drawn circles true r28.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z1.2: closed (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z2.5: closed (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+capital-mid 津市 z6: closed (in drawn circles true r23.1px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+
+T67 PC size 1280x800 (mouse): 15 taps, 11 did not open the right card
+
+T67 RETRY SUMMARY PC size 1280x800 (mouse): 11 of 15 places needed a second tap (37 taps in all): seat 東京 z2.5, seat 東京 z6, sub 大阪市 z1.2, sub 大阪市 z2.5, sub 大阪市 z6, capital-mid 岡山市 z1.2, capital-mid 岡山市 z2.5, capital-mid 岡山市 z6, capital-mid 津市 z1.2, capital-mid 津市 z2.5, capital-mid 津市 z6
+
+  1) tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse) 
+
+    Error: a tap that was a tap by the game's own clock must open the card the first time
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 35
+
+    - Array []
+    + Array [
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    +   "sub 大阪市 z1.2: the tap was taken, no card",
+    +   "sub 大阪市 z1.2: the tap was taken, no card",
+    +   "sub 大阪市 z1.2: the tap was taken, no card",
+    +   "sub 大阪市 z2.5: the tap was taken, no card",
+    +   "sub 大阪市 z2.5: the tap was taken, no card",
+    +   "sub 大阪市 z2.5: the tap was taken, no card",
+    +   "sub 大阪市 z6: the tap was taken, no card",
+    +   "sub 大阪市 z6: the tap was taken, no card",
+    +   "sub 大阪市 z6: the tap was taken, no card",
+    +   "capital-mid 岡山市 z1.2: the tap was taken, no card",
+    +   "capital-mid 岡山市 z1.2: the tap was taken, no card",
+    +   "capital-mid 岡山市 z1.2: the tap was taken, no card",
+    +   "capital-mid 岡山市 z2.5: the tap was taken, no card",
+    +   "capital-mid 岡山市 z2.5: the tap was taken, no card",
+    +   "capital-mid 岡山市 z2.5: the tap was taken, no card",
+    +   "capital-mid 岡山市 z6: the tap was taken, no card",
+    +   "capital-mid 岡山市 z6: the tap was taken, no card",
+    +   "capital-mid 岡山市 z6: the tap was taken, no card",
+    +   "capital-mid 津市 z1.2: the tap was taken, no card",
+    +   "capital-mid 津市 z1.2: the tap was taken, no card",
+    +   "capital-mid 津市 z1.2: the tap was taken, no card",
+    +   "capital-mid 津市 z2.5: the tap was taken, no card",
+    +   "capital-mid 津市 z2.5: the tap was taken, no card",
+    +   "capital-mid 津市 z2.5: the tap was taken, no card",
+    +   "capital-mid 津市 z6: the tap was taken, no card",
+    +   "capital-mid 津市 z6: the tap was taken, no card",
+    +   "capital-mid 津市 z6: the tap was taken, no card",
+    + ]
+
+      54 |     console.log(`T67 RETRY SUMMARY ${vp.name}: ${retried.length} of ${rows.length} places needed a second tap (${tapsMade} taps in all)${retried.length ? ": " + retried.join(", ") : ""}`);
+      55 |     // A retry is excused ONLY when the game itself says the press and the release arrived more than TAP_MAX_MS apart (the automation was slow between its two commands: the game is right not to call that a tap). Any other first-tap miss is a real finding and fails the test.
+    > 56 |     expect(unexplained, "a tap that was a tap by the game's own clock must open the card the first time").toEqual([]);
+         |                                                                                                           ^
+      57 |     expect(fails, "every kind of city opens its card when its marker is tapped").toEqual([]); expect(errs).toEqual([]);
+      58 |   });
+      59 | }
+        at /home/user/kfm46base/tests/e2e/zz_tap_diag.spec.ts:56:107
+
+    Error Context: test-results/zz_tap_diag-Issue-67-tap-o-32f01-ity-PC-size-1280x800-mouse-/error-context.md
+
+
+  1 failed
+    tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse) 
+EXIT 1

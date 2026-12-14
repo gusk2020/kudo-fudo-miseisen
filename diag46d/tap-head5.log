@@ -1,0 +1,102 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+T67 kinds {"seat":1,"sub":1,"capital-big":2,"capital-small":3,"capital-mid":3,"seirei":3,"plain":3,"promoted":3,"no-marker":3}
+
+ZZRAF seat 東京 z1.2 opened=true attempts=1 maxGap=242
+
+T67 MISS seat 東京 z2.5 try 1: the tap was taken, no card
+
+ZZAGAIN found after 1279ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":1,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":43172,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":43173,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":252,"maxGap":265,"n":32,"vis":"visible"}}
+
+T67 MISS seat 東京 z2.5 try 2: the tap was taken, no card
+
+ZZAGAIN found after 1270ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":2,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":43172,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":43173,"hidden":false},{"k":"hide","t":47481,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":47742,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":47743,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":250,"maxGap":267,"n":50,"vis":"visible"}}
+
+T67 MISS seat 東京 z2.5 try 3: the tap was taken, no card
+
+ZZAGAIN found after 1248ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":2.5,"try":3,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":43172,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":43173,"hidden":false},{"k":"hide","t":47481,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":47742,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":47743,"hidden":false},{"k":"hide","t":52066,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":52318,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":2.5},{"k":"after","t":52319,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":249,"maxGap":267,"n":68,"vis":"visible"}}
+
+T67 RETRY seat 東京 z2.5: needed 3 taps
+
+ZZRAF seat 東京 z2.5 opened=false attempts=3 maxGap=267
+
+T67 MISS seat 東京 z6 try 1: the tap was taken, no card
+
+ZZAGAIN found after 1536ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":1,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":58288,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":58290,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":308,"maxGap":328,"n":89,"vis":"visible"}}
+
+T67 MISS seat 東京 z6 try 2: the tap was taken, no card
+
+ZZAGAIN found after 1557ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":2,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":58288,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":58290,"hidden":false},{"k":"hide","t":63166,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":63475,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":63476,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":308,"maxGap":328,"n":106,"vis":"visible"}}
+
+T67 MISS seat 東京 z6 try 3: the tap was taken, no card
+
+ZZAGAIN found after 1641ms isVisible=true count=1
+
+ZZTAP {"kind":"seat","name":"東京","zoom":6,"try":3,"d":{"name":"東京","sx":640,"sy":400,"inCircles":true,"radPx":34,"nearest":0,"capital":true,"editable":false,"reloc":false,"sheet":null,"onScreen":true},"log":[{"k":"mapTap","t":58288,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":58290,"hidden":false},{"k":"hide","t":63166,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":63475,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":63476,"hidden":false},{"k":"hide","t":68488,"stack":["at eval (eval at evaluate (:370:30), <anonymous>:1:51)","at eval (eval at evaluate (:370:30), <anonymous>:1:79)","at eval (eval at evaluate (:370:30), <anonymous>:1:86)"]},{"k":"mapTap","t":68799,"sc":[640,400],"sheet":null,"editable":false,"reloc":false,"real":true,"sim":true,"ncirc":84,"nearest":0,"nid":"C-JP-13","zoom":6},{"k":"after","t":68800,"hidden":false}],"cardHidden":false,"card":{"hidden":false,"rect":[430,602,420,138],"display":"block","vis":"visible","op":"1","title":"東京(首都・政令指定都市)","vp":[1280,800]},"tapDiag":null,"raf":{"sinceLast":320,"maxGap":343,"n":123,"vis":"visible"}}
+
+T67 RETRY seat 東京 z6: needed 3 taps
+
+ZZRAF seat 東京 z6 opened=false attempts=3 maxGap=343
+
+T67 results PC size 1280x800 (mouse)
+seat 東京 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z2.5: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z6: closed (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+
+T67 PC size 1280x800 (mouse): 3 taps, 2 did not open the right card
+
+T67 RETRY SUMMARY PC size 1280x800 (mouse): 2 of 3 places needed a second tap (7 taps in all): seat 東京 z2.5, seat 東京 z6
+
+  1) tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse) 
+
+    Error: a tap that was a tap by the game's own clock must open the card the first time
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Array []
+    + Array [
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z2.5: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    +   "seat 東京 z6: the tap was taken, no card",
+    + ]
+
+      55 |     console.log(`T67 RETRY SUMMARY ${vp.name}: ${retried.length} of ${rows.length} places needed a second tap (${tapsMade} taps in all)${retried.length ? ": " + retried.join(", ") : ""}`);
+      56 |     // A retry is excused ONLY when the game itself says the press and the release arrived more than TAP_MAX_MS apart (the automation was slow between its two commands: the game is right not to call that a tap). Any other first-tap miss is a real finding and fails the test.
+    > 57 |     expect(unexplained, "a tap that was a tap by the game's own clock must open the card the first time").toEqual([]);
+         |                                                                                                           ^
+      58 |     expect(fails, "every kind of city opens its card when its marker is tapped").toEqual([]); expect(errs).toEqual([]);
+      59 |   });
+      60 | }
+        at /home/user/kfm46d/tests/e2e/zz_tap_diag.spec.ts:57:107
+
+    Error Context: test-results/zz_tap_diag-Issue-67-tap-o-32f01-ity-PC-size-1280x800-mouse-/error-context.md
+
+
+  1 failed
+    tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse) 
+EXIT 1

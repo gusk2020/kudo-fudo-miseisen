@@ -1,0 +1,36 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/real.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+  1) tests/e2e/real.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 0
+    Received:   0
+
+    Call Log:
+    - Timeout 90000ms exceeded while waiting on the predicate
+
+      969 |   const menu = () => page.evaluate(() => { const a = (window as any).__kfm; if (a.sheet !== "menu") a.openSheet("menu"); else a.buildSheet(); });   // (openSheet on the open sheet would close it)
+      970 |   /* the checkpoint list is read from IndexedDB when the menu is built, and the save itself is written a moment after `cp.reloc` is set: so the menu is rebuilt until the row is there */
+    > 971 |   const menuHas = (sel: string) => expect.poll(async () => { await menu(); await page.waitForTimeout(400); return page.locator(sel).count(); }, { timeout: 90000 }).toBeGreaterThan(0);
+          |                                                                                                                                                                     ^
+      972 |   await menu(); await page.waitForSelector("#slot-1"); await page.click("#slot-1 .slot-save"); await page.waitForTimeout(600);
+      973 |   const slot1 = await page.textContent("#slot-1 .slot-text");
+      974 |   const jump = (y: number) => page.evaluate((yy) => { const a = (window as any).__kfm, s = a.sim; a.runner.settle(); s.month = (yy - s.startYear) * 12; s.kaigen.next = yy + 40; s.kaigen.pending = null; s.policy.pending = null; s.policy.mode = yy >= 2100 ? "idleAuto" : "auto"; s.speed = 20; }, y);
+        at menuHas (/home/user/kfm46base/tests/e2e/real.spec.ts:971:165)
+        at /home/user/kfm46base/tests/e2e/real.spec.ts:976:9
+
+    Error Context: test-results/real-Stage-26-45-自動セーブポイント-8141d-①〜⑤と別に作られ、一覧から再開でき、再読込しても残る/error-context.md
+
+
+  1 failed
+    tests/e2e/real.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る ─
+EXIT 1

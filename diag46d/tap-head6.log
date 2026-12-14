@@ -1,0 +1,51 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+tests/e2e/zz_tap_diag.spec.ts:26:3 › Issue #67 tap on every kind of city: PC size 1280x800 (mouse)
+T67 kinds {"seat":1,"sub":1,"capital-big":2,"capital-small":3,"capital-mid":3,"seirei":3,"plain":3,"promoted":3,"no-marker":3}
+
+ZZDET waitForFunction(50ms) saw the card after 448ms
+
+ZZRAF seat 東京 z1.2 opened=true attempts=1 maxGap=239
+
+ZZDET waitForFunction(50ms) saw the card after 505ms
+
+ZZRAF seat 東京 z2.5 opened=true attempts=1 maxGap=260
+
+ZZDET waitForFunction(50ms) saw the card after 617ms
+
+ZZRAF seat 東京 z6 opened=true attempts=1 maxGap=319
+
+ZZDET waitForFunction(50ms) saw the card after 588ms
+
+ZZRAF sub 大阪市 z1.2 opened=true attempts=1 maxGap=409
+
+ZZDET waitForFunction(50ms) saw the card after 597ms
+
+ZZRAF sub 大阪市 z2.5 opened=true attempts=1 maxGap=306
+
+ZZDET waitForFunction(50ms) saw the card after 659ms
+
+ZZRAF sub 大阪市 z6 opened=true attempts=1 maxGap=338
+
+T67 results PC size 1280x800 (mouse)
+seat 東京 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z2.5: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+seat 東京 z6: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z1.2: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z2.5: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+sub 大阪市 z6: OPEN (in drawn circles true r34.0px, nearest circle 0px, editable false, reloc false, sheet null, on screen true)
+
+T67 PC size 1280x800 (mouse): 6 taps, 0 did not open the right card
+
+T67 RETRY SUMMARY PC size 1280x800 (mouse): 0 of 6 places needed a second tap (6 taps in all)
+
+  1 passed (59.7s)
+EXIT 0

@@ -1,0 +1,39 @@
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 1 test using 1 worker
+
+[1/1] tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る
+ZZREAL quiet-found #cp-2000-50y after 2114ms
+
+  1) tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 0
+    Received:   0
+
+    Call Log:
+    - Timeout 90000ms exceeded while waiting on the predicate
+
+      970 |   /* the checkpoint list is read from IndexedDB when the menu is built, and the save itself is written a moment after `cp.reloc` is set: so the menu is rebuilt until the row is there */
+      971 |   const menuHasQuiet = async (sel: string) => { await menu(); const t0 = Date.now(); let n = 0; while (Date.now() - t0 < 90000) { n = await page.locator(sel).count(); if (n > 0) { console.log("ZZREAL quiet-found " + sel + " after " + (Date.now() - t0) + "ms"); return; } await page.waitForTimeout(250); if ((Date.now() - t0) % 20000 < 300) await menu(); } throw new Error("quiet poll timed out " + sel); };
+    > 972 |   const menuHas = (sel: string) => expect.poll(async () => { await menu(); await page.waitForTimeout(400); return page.locator(sel).count(); }, { timeout: 90000 }).toBeGreaterThan(0);
+          |                                                                                                                                                                     ^
+      973 |   await page.evaluate(() => { const a = (window as any).__kfm; const L: any[] = ((window as any).__bm = []); const t0 = performance.now(); const o = a.buildMenu.bind(a); a.buildMenu = async (...x: any[]) => { const s = Math.round(performance.now() - t0), tok = a.menuTok + 1; try { return await o(...x); } finally { L.push({ s, e: Math.round(performance.now() - t0), tok, cur: a.menuTok, sheet: a.sheet }); } }; });
+      974 |   await menu(); await page.waitForSelector("#slot-1"); await page.click("#slot-1 .slot-save"); await page.waitForTimeout(600);
+      975 |   const slot1 = await page.textContent("#slot-1 .slot-text");
+        at menuHas (/home/user/kfm46d/tests/e2e/zz_real_diag.spec.ts:972:165)
+        at /home/user/kfm46d/tests/e2e/zz_real_diag.spec.ts:993:9
+
+    Error Context: test-results/zz_real_diag-Stage-26-45-自-1a26b-①〜⑤と別に作られ、一覧から再開でき、再読込しても残る/error-context.md
+
+
+  1 failed
+    tests/e2e/zz_real_diag.spec.ts:966:1 › Stage 26/45: 自動セーブポイント(50年ごと・遷都の直前)は①〜⑤と別に作られ、一覧から再開でき、再読込しても残る 
+EXIT 1
