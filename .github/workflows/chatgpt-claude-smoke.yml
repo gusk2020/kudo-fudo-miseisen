@@ -24,5 +24,7 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           trigger_phrase: '@claude'
           claude_args: |
-            --max-turns 4
+            --max-turns 3
+            --model claude-haiku-5-5
+            --max-budget-usd 0.10
             --append-system-prompt "This is a read-only connectivity test. Never modify repository files, branches, pull requests, workflow files, releases or deployments. Read Issue #111 and reply only to that issue with a short connectivity result. Do not disclose credentials or secret values. Stop if authentication or privileges are missing."
