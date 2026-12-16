@@ -11,8 +11,9 @@ import { FAVOURED_LEAN, POLICY_HWY_SCORE, POLICY_HWY_SHARE, POLICY_RAIL_SCORE, P
 import { dist } from "../core/geom";
 import { refBias, referenceGrids } from "./reference";
 import { buildIndex, facilitySplit, layPath, newId, nodeAtCell, stepKey } from "./network";
-import { HARD_ROCK_M, crossingEase, facilityCostMult, isWaterTunnel, techAt, waterTechAt } from "./tech";
-import { accessDeficit, ev, projLabel, rand, yearOf } from "./engine";
+import { HARD_ROCK_M, crossingEase, facilityCostMult, isWaterTunnel, techAt, techYear, waterTechAt } from "./tech";
+import { MAGLEV_TECH_YEAR, MAGLEV_YEAR, accessDeficit, ev, projLabel, rand, yearOf } from "./engine";
+import { alignKind, pathfindAligned } from "./align47";
 import { CAPACITY, RAIL_CAPACITY as RAIL_CAP, edgeSpeed, type Analysis } from "./demand";
 import { trackCapK } from "./track45";
 const edgeKmh = (e: SimEdge) => edgeSpeed(e);
@@ -268,7 +269,8 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
     if ((globalThis as any).__DBG) console.log("cand", c.kind, c.score.toFixed(2), c.a, c.b, "pf", pf, "nNew", nNew, nUp);
     if (c.kind === "new" && c.a !== undefined && (c.b !== undefined || c.toCell !== undefined) && !railFailCooling(sim, w, c, y) && pf-- > 0) {
       const a = w.cities[c.a], aCell = c.fromCell ?? a.cell, aName = c.fromName ?? a.name, b = c.b !== undefined ? w.cities[c.b] : null, bCell = b ? b.cell : c.toCell!, bName = b ? b.name : c.toName ?? "既設線", idx = buildIndex(sim, "rail"), ref = referenceGrids(w), std = c.std ?? "rural";
-      const path = pathfind(w, aCell, bCell, { rail: true, ease: crossingEase(sim.tech, y), bias: (k) => refBias(ref.rail)(k) * (idx.roadCells.has(k) ? 1.6 : 1), margin: 16 }); yield; if (!path) continue;   // a new line is a direct one: existing track is not discounted
+      const maglevOk = std === "highgrade" && y >= MAGLEV_YEAR && (!sim.tech || techYear(sim.tech.k, y) >= MAGLEV_TECH_YEAR) && sim.dials.hsr > 0.45 && dist(w.cellPos(aCell), w.cellPos(bCell)) >= 120;   // Stage 47: the line will open as a リニア (engine.ts) -> nearly straight
+      const path = pathfindAligned(w, aCell, bCell, { rail: true, ease: crossingEase(sim.tech, y), bias: (k) => refBias(ref.rail)(k) * (idx.roadCells.has(k) ? 1.6 : 1), margin: 16 }, alignKind(sim, "rail", std, maglevOk), (p, q) => idx.step.has(stepKey(p, q))); yield; if (!path) continue;   // a new line is a direct one: existing track is not discounted
       const newKm = path.filter((k, q) => q > 0 && !idx.step.has(stepKey(path[q - 1], k))).length * w.cell; if ((globalThis as any).__DBG) console.log("try", aName, bName, "newKm", newKm, "len", path.length * w.cell);
       if (c.reason.startsWith(TRUNK_TAG)) {   // Stage 42: on the trunk, track that lies there closed / dormant / abandoned is brought back first (one project), before anything new is laid
         const dead = [...new Set(path.map((k, q) => (q > 0 ? idx.step.get(stepKey(path[q - 1], k))?.edge : undefined)).filter((id): id is string => !!id))].map((id) => sim.edges[id]).filter((e) => !!e && modeOf(e) === "rail" && e.built >= 1 && e.state !== "open" && !busy.has(e.id));
@@ -297,7 +299,7 @@ function tryPlan(sim: SimState, w: World, c: Cand, region: string, purse: number
     if (c.kind === "bypass" && canSpend()) {
       const old = new Set(e.cells.slice(1, -1)), near = new Set<number>(); for (const k of old) near.add(k);
       if (!spend()) return false;
-      const path = pathfind(w, e.cells[0], e.cells[e.cells.length - 1], { bias: (k) => (near.has(k) ? 3 : 1), margin: 12, ease: crossingEase(sim.tech, y) });
+      const bidx = buildIndex(sim), path = pathfindAligned(w, e.cells[0], e.cells[e.cells.length - 1], { bias: (k) => (near.has(k) ? 3 : 1), margin: 12, ease: crossingEase(sim.tech, y) }, alignKind(sim, "road", target, false), (p, q) => bidx.step.has(stepKey(p, q)));   // Stage 47: a new expressway is laid straight, a new ordinary road curves
       const shared = path ? path.filter((k) => old.has(k)).length : 99;
       if (path && shared === 0 && path.length >= 3) {
         if (corridorFull(sim, w, path, target)) return planImprove(sim, w, e, region, purse, c);   // Stage 43: the mountain corridor already has its roads: improve this one instead
@@ -338,7 +340,7 @@ function tryPlan(sim: SimState, w: World, c: Cand, region: string, purse: number
   }
   if (c.kind === "new" && c.a !== undefined && c.b !== undefined && canSpend()) {
     const a = w.cities[c.a], b = w.cities[c.b]; if (!spend()) return false;
-    const idx = buildIndex(sim), path = pathfind(w, a.cell, b.cell, { roadCells: idx.roadCells, ease: crossingEase(sim.tech, y) }); if (!path) return false;
+    const idx = buildIndex(sim), path = pathfindAligned(w, a.cell, b.cell, { roadCells: idx.roadCells, ease: crossingEase(sim.tech, y) }, alignKind(sim, "road", std, false)); if (!path) return false;   // Stage 47: ordinary roads curve more
     const tcN = techCheck(sim, w, "road", path, y); if (!tcN.ok) return false;
     let newKm = path.filter((k, q) => q > 0 && !idx.step.has(stepKey(path[q - 1], k))).length * w.cell;
     if (newKm < (c.local ? 5 : 15)) {
@@ -346,7 +348,7 @@ function tryPlan(sim: SimState, w: World, c: Cand, region: string, purse: number
       // Stage 7: the pair is already joined, only slowly. Either a genuinely shorter new road is worth laying (a pass road or a tunnel that cuts a long
       // detour), or the slowest piece of the road that exists is improved. Before, both cases were simply dropped (9 candidates in 10).
       if (!canSpend() || !spend()) return false;
-      const direct = pathfind(w, a.cell, b.cell, { ease: crossingEase(sim.tech, y), bias: (k) => (idx.roadCells.has(k) ? 1.25 : 1) });
+      const direct = pathfindAligned(w, a.cell, b.cell, { ease: crossingEase(sim.tech, y), bias: (k) => (idx.roadCells.has(k) ? 1.25 : 1) }, alignKind(sim, "road", std, false));
       const dk = direct ? direct.filter((k, q) => q > 0 && !idx.step.has(stepKey(direct[q - 1], k))).length * w.cell : 0;
       if (direct && dk >= (c.local ? 5 : 12) && direct.length <= path.length * DETOUR_CUT && techCheck(sim, w, "road", direct, y).ok) { path.splice(0, path.length, ...direct); newKm = dk; }
       else {

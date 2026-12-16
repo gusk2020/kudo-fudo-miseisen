@@ -143,6 +143,7 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  a47?: true;                 // Stage 47: new lines the planner lays take the alignment of their kind (curves for ordinary roads and railways, long straights for expressways and 新幹線, リニア nearly straight; align47.ts). New 1800 games only: a game saved before keeps planning as it did.
   s46?: true;                 // Stage 46 (Issue #103): special lines open at once by the ceremony, are drawn freely (special46.ts), and an existing bridge / tunnel takes a parallel one easily (parallel46.ts); new 1800 games only
   cer46Debt?: number;         // Stage 46: the ceremony's works cost still owed to the national construction pool (bu; capped, never negative)
   s45?: true;                 // Stage 45: the rail planner scales with a rail-first policy (planning.ts), new 1800 games only
