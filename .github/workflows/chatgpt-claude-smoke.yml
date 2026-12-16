@@ -1,0 +1,30 @@
+name: ChatGPT Claude Code smoke test (Issue 111 only)
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+jobs:
+  claude-smoke-test:
+    if: >-
+      github.event.issue.number == 111 &&
+      github.event.comment.user.login == 'gusk2020' &&
+      contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run Claude Code for isolated Issue #111
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          trigger_phrase: '@claude'
+          claude_args: |
+            --max-turns 3
+            --model claude-haiku-5-5
+            --max-budget-usd 0.10
+            --append-system-prompt "This is a read-only connectivity test. Never modify repository files, branches, pull requests, workflow files, releases or deployments. Read Issue #111 and reply only to that issue with a short connectivity result. Do not disclose credentials or secret values. Stop if authentication or privileges are missing."
