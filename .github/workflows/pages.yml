@@ -1,24 +1,143 @@
+# This file becomes `.github/workflows/pages.yml` ONLY on a frozen branch `claude/release-pages-stage47trial-<sha>` (see docs/STAGE47-PUBLISH-RUNBOOK.md).
+# Publishing Stage 47: requested by the owner via central-intake Issue #10 (round kfm-stage47-trial-20261217-04): only if Stage 41-46d content and saves stay protected and CI, isolation and before/after checks all pass.
+# workflow_dispatch only. Deploys ONE site: Stage 41 root, /stage42/-/stage46d/ byte-identical to what is live now, plus the Stage 47 trial at /stage47/ (source: PR #120 head c95dd19, VITE_SAVE_NS=stage47trial).
 name: Pages
 on:
-  push:
-    branches: [main, claude/stage1-map-generator, claude/stage2-roads, claude/stage2-road-evolution, claude/stage3-foundation, claude/stage4-issue13, claude/stage5-issue15, claude/stage6-issue18, claude/stage7-sim, claude/stage8-issue22, claude/stage9-issue24, claude/stage10-issue26, claude/stage11-issue28, claude/stage12-issue31, claude/stage13-issue33, claude/stage14-issue35, claude/stage17-potential, claude/stage18-sea-air-names, claude/stage19-tabs-map-seats, claude/stage20-islands-seats, claude/stage21-pickers-road, claude/stage22-sea-map-2200, claude/stage22-audit, claude/stage23, claude/stage24, claude/stage25, claude/stage26, claude/stage27, claude/stage28, claude/stage29, claude/stage30a]
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - uses: actions/checkout@v4
+        with: { ref: 9e0a8c805f29af18e8cf018254832d79573aa5c7, path: published41 }
+      - uses: actions/checkout@v4
+        with: { ref: 2fc9922dc4297238efa32f79dce4247aeedae466, path: stage42 }
+      - uses: actions/checkout@v4
+        with: { ref: f53218bf5ee8dbf3b2fb399f0e7fee231ed6465e, path: stage43 }
+      - uses: actions/checkout@v4
+        with: { ref: 4043f2850387553dae6d593cc9d51f001b9ad8d4, path: stage44 }
+      - uses: actions/checkout@v4
+        with: { ref: a7249759f6441247d08d244f832883d3488c56b9, path: stage45 }
+      - uses: actions/checkout@v4
+        with: { ref: 39b7b73bbce368b57c9a9113485cea07019df9f4, path: stage46 }
+      - uses: actions/checkout@v4
+        with: { ref: 84323bdece98f41575be0eb4526ab5b22fcb132a, path: stage46b }
+      - uses: actions/checkout@v4
+        with: { ref: cdd1fe6f752580799670d319797066ed6dbf600c, path: stage46c }
+      - uses: actions/checkout@v4
+        with: { ref: 1ccba8c3f80cb0933e01ecd346db3f653209aac7, path: stage46d }
+      - uses: actions/checkout@v4
+        with: { path: stage47, fetch-depth: 0 }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-        env: { BASE_PATH: "/kudo-fudo-miseisen/" }
+        with: { node-version: 22 }
+      - name: Build the pinned Stage 41 at the root (as live)
+        working-directory: published41
+        env: { BASE_PATH: /kudo-fudo-miseisen/ }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 42 trial for /stage42/ (as live)
+        working-directory: stage42
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage42/, VITE_SAVE_NS: stage42trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 43 trial for /stage43/ (as live)
+        working-directory: stage43
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage43/, VITE_SAVE_NS: stage43trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 44 trial for /stage44/ (as live)
+        working-directory: stage44
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage44/, VITE_SAVE_NS: stage44trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 45 trial for /stage45/ (as live)
+        working-directory: stage45
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage45/, VITE_SAVE_NS: stage45trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 46 trial for /stage46/ (as live)
+        working-directory: stage46
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage46/, VITE_SAVE_NS: stage46trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 46b trial for /stage46b/ (as live)
+        working-directory: stage46b
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage46b/, VITE_SAVE_NS: stage46btrial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 46c trial for /stage46c/ (as live)
+        working-directory: stage46c
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage46c/, VITE_SAVE_NS: stage46ctrial }
+        run: |
+          npm ci
+          npm run build
+      - name: Build the pinned Stage 46d trial for /stage46d/ (as live)
+        working-directory: stage46d
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage46d/, VITE_SAVE_NS: stage46dtrial }
+        run: |
+          npm ci
+          npm run build
+      - name: GUARD - Stage 47 app code is exactly the pinned PR #120 head c95dd19 (this branch adds only tools, workflows and records)
+        working-directory: stage47
+        run: |
+          git cat-file -e c95dd19f7ae02e9a7538180a8f749121e4d2695e^{commit}
+          test -z "$(git diff --name-only c95dd19f7ae02e9a7538180a8f749121e4d2695e HEAD -- src public index.html package.json package-lock.json vite.config.ts tsconfig.json)"
+      - name: Build Stage 47 for /stage47/ with its own storage names
+        working-directory: stage47
+        env: { BASE_PATH: /kudo-fudo-miseisen/stage47/, VITE_SAVE_NS: stage47trial }
+        run: |
+          npm ci
+          npm run build
+      - name: Take the live record BEFORE (read-only)
+        run: |
+          bash stage47/tools/stage47-post-verify.sh before verify-before
+      - name: GUARD - assemble; every live file (root, /stage42/ - /stage46d/) reproduced byte for byte, /stage47/ unpublished, nothing else changes
+        env: { STAGE47_SHA: "${{ github.sha }}" }
+        run: stage47/tools/stage47-assemble.sh published41/dist stage42/dist stage43/dist stage44/dist stage45/dist stage46/dist stage46b/dist stage46c/dist stage46d/dist stage47/dist composite
+      - name: GUARD - real-browser isolation of the ten saves (41 -> ... -> 46d -> 47 on one origin)
+        working-directory: stage47
+        run: |
+          npx playwright install --with-deps chromium
+          node tools/isolation-check3.mjs ../composite
+      - name: GUARD - the Stage 47 trial (new game has a47; storage names; no errors)
+        working-directory: stage47
+        run: node tools/stage47-trial-check.mjs ../composite
+      - name: GUARD - the Stage 43 features in a new 1800 game of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage43-trial-check.mjs ../composite --trial stage47/
+      - name: GUARD - the Stage 44 items in a new 1800 game of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage44-trial-check.mjs ../composite --trial stage47/
+      - name: GUARD - the Stage 45 items (国鉄1号線, horse-drawn stone track) in new 1800 games of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage45-trial-check.mjs ../composite --trial stage47/
+      - name: GUARD - the Stage 46 items (special lines drawn freely, opened at once, companions) in new 1800 games of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage46-trial-check.mjs ../composite --trial stage47/ --ns stage47trial
+      - name: GUARD - the Stage 46b items (the opening line drawn freely, judged at the end) in new 1800 games of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage46b-trial-check.mjs ../composite --trial stage47/ --ns stage47trial
+      - name: GUARD - the Stage 46c item (Issue #106, line 0 edited like line 1, touch) in new 1800 games of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage46c-trial-check.mjs ../composite --trial stage47/ --ns stage47trial
+      - name: GUARD - the Stage 46d item (a shared bridge drawn as one structure, display only) in new 1800 games of the /stage47/ build
+        working-directory: stage47
+        run: node tools/stage46d-trial-check.mjs ../composite --trial stage47/ --ns stage47trial
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+        with: { path: composite }
+      - uses: actions/upload-artifact@v4
+        with: { name: verify-before, path: verify-before }
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -26,3 +145,23 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: verify-before, path: verify-before }
+      - name: AFTER - every earlier file byte-identical to the record taken before, /stage47/ 200, every /stage47/deployed-sha256.txt file matches live
+        run: bash tools/stage47-post-verify.sh after verify-before
+      - name: Live browser checks (isolation of ten saves, Stage 47 trial, all ten URLs)
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node tools/isolation-check3.mjs . --origin https://gusk2020.github.io --with44 --with45 --with46 --with46b --with46c --with46d --with47
+          node tools/stage47-trial-check.mjs . --origin https://gusk2020.github.io
+          node tools/live-urls-check.mjs
