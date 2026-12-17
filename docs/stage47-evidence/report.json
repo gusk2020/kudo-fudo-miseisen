@@ -1,0 +1,218 @@
+[
+ {
+  "mode": "s46d",
+  "region": "plain",
+  "a47start": true,
+  "kinds": [
+   {
+    "name": "road",
+    "kind": "plain",
+    "km": 261.06601717798213,
+    "sinuosity": 1.0791445765464867,
+    "turnPerKm": 0.03309270157318875,
+    "bendPerKm": 0.007350081865064337,
+    "straightKm": 110.45361017187261
+   },
+   {
+    "name": "hwy",
+    "kind": "plain",
+    "km": 261.06601717798213,
+    "sinuosity": 1.0791445765464867,
+    "turnPerKm": 0.03309270157318875,
+    "bendPerKm": 0.007350081865064337,
+    "straightKm": 110.45361017187261
+   },
+   {
+    "name": "rail",
+    "kind": "plain",
+    "km": 281.7766952966369,
+    "sinuosity": 1.164754401256492,
+    "turnPerKm": 0.0445969124633607,
+    "bendPerKm": 0.012425795715606643,
+    "straightKm": 80
+   },
+   {
+    "name": "hsr",
+    "kind": "plain",
+    "km": 281.7766952966369,
+    "sinuosity": 1.164754401256492,
+    "turnPerKm": 0.0445969124633607,
+    "bendPerKm": 0.012425795715606643,
+    "straightKm": 80
+   },
+   {
+    "name": "maglev",
+    "kind": "plain",
+    "km": 281.7766952966369,
+    "sinuosity": 1.164754401256492,
+    "turnPerKm": 0.0445969124633607,
+    "bendPerKm": 0.012425795715606643,
+    "straightKm": 80
+   }
+  ],
+  "zoom_phone": 1.4348907000000004,
+  "zoom_wide": 3
+ },
+ {
+  "mode": "s46d",
+  "region": "mountain",
+  "a47start": true,
+  "kinds": [
+   {
+    "name": "road",
+    "kind": "plain",
+    "km": 222.27922061357856,
+    "sinuosity": 1.0804393225664741,
+    "turnPerKm": 0.042400625369988544,
+    "bendPerKm": 0.011810935825832956,
+    "straightKm": 50
+   },
+   {
+    "name": "hwy",
+    "kind": "plain",
+    "km": 222.27922061357856,
+    "sinuosity": 1.0804393225664741,
+    "turnPerKm": 0.042400625369988544,
+    "bendPerKm": 0.011810935825832956,
+    "straightKm": 50
+   },
+   {
+    "name": "rail",
+    "kind": "plain",
+    "km": 231.06601717798213,
+    "sinuosity": 1.1231495700712455,
+    "turnPerKm": 0.04418726842165754,
+    "bendPerKm": 0.01314625179969301,
+    "straightKm": 86.31338250816034
+   },
+   {
+    "name": "hsr",
+    "kind": "plain",
+    "km": 231.06601717798213,
+    "sinuosity": 1.1231495700712455,
+    "turnPerKm": 0.04418726842165754,
+    "bendPerKm": 0.01314625179969301,
+    "straightKm": 86.31338250816034
+   },
+   {
+    "name": "maglev",
+    "kind": "plain",
+    "km": 231.06601717798213,
+    "sinuosity": 1.1231495700712455,
+    "turnPerKm": 0.04418726842165754,
+    "bendPerKm": 0.01314625179969301,
+    "straightKm": 86.31338250816034
+   }
+  ],
+  "zoom_phone": 3,
+  "zoom_wide": 2.7
+ },
+ {
+  "mode": "s47",
+  "region": "plain",
+  "a47start": true,
+  "kinds": [
+   {
+    "name": "road",
+    "kind": "curvy",
+    "km": 280.56349186104046,
+    "sinuosity": 1.1597394938322183,
+    "turnPerKm": 0.04478975696732182,
+    "bendPerKm": 0.014533806596642076,
+    "straightKm": 90
+   },
+   {
+    "name": "hwy",
+    "kind": "straight",
+    "km": 261.06601717798213,
+    "sinuosity": 1.0791445765464867,
+    "turnPerKm": 0.09025282247233302,
+    "bendPerKm": 0.0036527348352827288,
+    "straightKm": 143.17821063276352
+   },
+   {
+    "name": "rail",
+    "kind": "curvy",
+    "km": 284.7056274847714,
+    "sinuosity": 1.1768614587742192,
+    "turnPerKm": 0.038620853351950056,
+    "bendPerKm": 0.01501568875334392,
+    "straightKm": 70
+   },
+   {
+    "name": "hsr",
+    "kind": "straight",
+    "km": 261.06601717798213,
+    "sinuosity": 1.0791445765464867,
+    "turnPerKm": 0.08122754022509972,
+    "bendPerKm": 0.006907330492822579,
+    "straightKm": 134.1640786499874
+   },
+   {
+    "name": "maglev",
+    "kind": "maglev",
+    "km": 261.06601717798213,
+    "sinuosity": 1.0791445765464867,
+    "turnPerKm": 0.09025282247233302,
+    "bendPerKm": 0.005863201337591359,
+    "straightKm": 241.91940806805889
+   }
+  ],
+  "zoom_phone": 1.4348907000000004,
+  "zoom_wide": 3
+ },
+ {
+  "mode": "s47",
+  "region": "mountain",
+  "a47start": true,
+  "kinds": [
+   {
+    "name": "road",
+    "kind": "curvy",
+    "km": 235.20815280171308,
+    "sinuosity": 1.1432833738290984,
+    "turnPerKm": 0.023374135115192724,
+    "bendPerKm": 0.009802943855093681,
+    "straightKm": 110.1135777277262
+   },
+   {
+    "name": "hwy",
+    "kind": "straight",
+    "km": 222.27922061357856,
+    "sinuosity": 1.0804393225664741,
+    "turnPerKm": 0.12366849066246667,
+    "bendPerKm": 0.002085879227581217,
+    "straightKm": 205.73040611440985
+   },
+   {
+    "name": "rail",
+    "kind": "curvy",
+    "km": 241.06601717798213,
+    "sinuosity": 1.1717568721656126,
+    "turnPerKm": 0.0456122949899077,
+    "bendPerKm": 0.012983770845409215,
+    "straightKm": 110.1135777277262
+   },
+   {
+    "name": "hsr",
+    "kind": "straight",
+    "km": 222.27922061357856,
+    "sinuosity": 1.0804393225664741,
+    "turnPerKm": 0.10953494887247048,
+    "bendPerKm": 0.0053825379384982545,
+    "straightKm": 181.24568960391858
+   },
+   {
+    "name": "maglev",
+    "kind": "maglev",
+    "km": 222.27922061357856,
+    "sinuosity": 1.0804393225664741,
+    "turnPerKm": 0.12720187610996572,
+    "bendPerKm": 0.002085879227581217,
+    "straightKm": 205.73040611440985
+   }
+  ],
+  "zoom_phone": 3,
+  "zoom_wide": 3
+ }
+]

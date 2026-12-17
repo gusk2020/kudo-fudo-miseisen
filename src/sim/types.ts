@@ -71,6 +71,7 @@ export interface SimProject {
   id: string; kind: ProjectKind; region: string; replaces: string[]; from: string; to: string; edgeIds: string[]; chain: RouteEdgeRef[];
   costBu: number; spentBu: number; status: ProjectStatus; startMonth: number; stallMonths: number; statusSince: number;
   routeId: string | null; reason: string; priority: number; mode?: Mode; op?: string;
+  m47?: "maglev" | "hsr";   // Stage 47: what the planner predicted this new high-speed railway would open as (shaped accordingly); the opening applies the real rule (engine.ts maglevOpens) and notes a difference
 }
 export interface SimEvent { id: number; month: number; kind: string; text: string; cause: string; refs: Record<string, string> }
 export interface CityState { pop: number; industry: number; popSource: "ne" | "synthetic"; lowAccessYears: number; airport?: number /* year the airport opened (Stage 3) */ }
