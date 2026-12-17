@@ -71,6 +71,7 @@ export interface SimProject {
   id: string; kind: ProjectKind; region: string; replaces: string[]; from: string; to: string; edgeIds: string[]; chain: RouteEdgeRef[];
   costBu: number; spentBu: number; status: ProjectStatus; startMonth: number; stallMonths: number; statusSince: number;
   routeId: string | null; reason: string; priority: number; mode?: Mode; op?: string;
+  m47?: "maglev" | "hsr";   // Stage 47: what the planner predicted this new high-speed railway would open as (shaped accordingly); the opening applies the real rule (engine.ts maglevOpens) and notes a difference
 }
 export interface SimEvent { id: number; month: number; kind: string; text: string; cause: string; refs: Record<string, string> }
 export interface CityState { pop: number; industry: number; popSource: "ne" | "synthetic"; lowAccessYears: number; airport?: number /* year the airport opened (Stage 3) */ }
@@ -143,6 +144,7 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  a47?: true;                 // Stage 47: new lines the planner lays take the alignment of their kind (curves for ordinary roads and railways, long straights for expressways and 新幹線, リニア nearly straight; align47.ts). New 1800 games only: a game saved before keeps planning as it did.
   s46?: true;                 // Stage 46 (Issue #103): special lines open at once by the ceremony, are drawn freely (special46.ts), and an existing bridge / tunnel takes a parallel one easily (parallel46.ts); new 1800 games only
   cer46Debt?: number;         // Stage 46: the ceremony's works cost still owed to the national construction pool (bu; capped, never negative)
   s45?: true;                 // Stage 45: the rail planner scales with a rail-first policy (planning.ts), new 1800 games only

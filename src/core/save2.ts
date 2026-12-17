@@ -54,7 +54,7 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   }
   for (const r of Object.values<any>(raw.routes)) if (r.cut46 !== undefined && !(isRec(r.cut46) && Number.isFinite(r.cut46.month) && Number.isFinite(r.cut46.km) && r.cut46.km >= 0 && Array.isArray(r.cut46.edges) && r.cut46.edges.every((x: unknown) => typeof x === "string"))) delete r.cut46;   // Stage 46: the record of a special line cut back (display only)
   for (const r of Object.values<any>(raw.routes)) { if (!Array.isArray(r.oldEdges)) r.oldEdges = []; if (typeof r.nick !== "boolean") r.nick = false; if (r.mode !== "rail") { delete r.mode; r.name = `${{ national: "国道", ken: "県道", fu: "府道" }[r.grade as "national"]}${r.number}号`; } else if (typeof r.name !== "string") r.name = `${r.opName ?? "鉄道"}${r.number}号線`; }
-  for (const p of Object.values<any>(raw.projects)) { if (typeof p.region !== "string") p.region = ""; if (!Array.isArray(p.replaces)) p.replaces = []; if (typeof p.kind !== "string") p.kind = "new"; }
+  for (const p of Object.values<any>(raw.projects)) { if (typeof p.region !== "string") p.region = ""; if (!Array.isArray(p.replaces)) p.replaces = []; if (typeof p.kind !== "string") p.kind = "new"; if (p.m47 !== undefined && p.m47 !== "maglev" && p.m47 !== "hsr") delete p.m47; }
   for (const n of Object.values<any>(raw.nodes)) void n;
   if (!isRec(raw.settlements)) raw.settlements = {}; if (!Array.isArray(raw.links)) raw.links = []; delete raw.snaps;   /* Stage 26: the year-by-year snapshots are gone; an older save's are dropped here */ if (!isRec(raw.regionShare)) raw.regionShare = {}; if (raw.regionSlack !== undefined && !isRec(raw.regionSlack)) delete raw.regionSlack;
   if (!isRec(raw.operators)) raw.operators = { jnr: { id: "jnr", name: "国鉄", kind: "jnr", since: 1950, note: "国有の鉄道" } };
@@ -88,6 +88,7 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   if (raw.s43 !== undefined && raw.s43 !== true) delete raw.s43;   // Stage 43
   if (raw.s44 !== undefined && raw.s44 !== true) delete raw.s44;   // Stage 44
   for (const k of ["s45", "jnr45"] as const) if (raw[k] !== undefined && raw[k] !== true) delete raw[k];   // Stage 45
+  if (raw.a47 !== undefined && raw.a47 !== true) delete raw.a47;   // Stage 47
   if (raw.s46 !== undefined && raw.s46 !== true) delete raw.s46;   // Stage 46
   if (raw.cer46Debt !== undefined && !(typeof raw.cer46Debt === "number" && Number.isFinite(raw.cer46Debt) && raw.cer46Debt >= 0 && raw.cer46Debt <= 400)) delete raw.cer46Debt;   // (an owed bill out of range is dropped, never paid twice)
   if (raw.track45 !== undefined && ![0, 1, 2].includes(raw.track45)) delete raw.track45;
