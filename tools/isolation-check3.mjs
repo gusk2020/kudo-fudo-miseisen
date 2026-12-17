@@ -39,6 +39,7 @@ if (fs.existsSync(path.join(DIR, "stage46", "index.html")) || process.argv.inclu
 if (fs.existsSync(path.join(DIR, "stage46b", "index.html")) || process.argv.includes("--with46b")) SITES.push({ name: "Stage 46b (/stage46b/)", path: BASE + "stage46b/", ns: "stage46btrial" });   // Stage 46b: a seventh site when the assembled site has it
 if (fs.existsSync(path.join(DIR, "stage46c", "index.html")) || process.argv.includes("--with46c")) SITES.push({ name: "Stage 46c (/stage46c/)", path: BASE + "stage46c/", ns: "stage46ctrial" });   // Stage 46c: an eighth site when the assembled site has it
 if (fs.existsSync(path.join(DIR, "stage46d", "index.html")) || process.argv.includes("--with46d")) SITES.push({ name: "Stage 46d (/stage46d/)", path: BASE + "stage46d/", ns: "stage46dtrial" });   // Stage 46d: a ninth site when the assembled site has it
+if (fs.existsSync(path.join(DIR, "stage47", "index.html")) || process.argv.includes("--with47")) SITES.push({ name: "Stage 47 (/stage47/)", path: BASE + "stage47/", ns: "stage47trial" });   // Stage 47: a tenth site when the assembled site has it
 const dbOf = (s) => (s.ns ? "kfm-stage1-" + s.ns : "kfm-stage1"), lsOf = (s) => (s.ns ? "kfm-" + s.ns + "." : "kfm.");
 /** only what belongs to site s: its database and its localStorage keys (run markers excluded) */
 const own = (d, s) => ({ idb: d.idb[dbOf(s)] ?? null, ls: Object.fromEntries(Object.entries(d.ls).filter(([k]) => k.startsWith(lsOf(s)) && !SESSION_KEYS(k))) });
@@ -56,7 +57,7 @@ try {
     const A = await scr(await pos("東京")), B = await scr(await pos("大阪市")); await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(B[0], B[1], { steps: 14 }); await page.mouse.up();
     if (await page.locator("#wiz-ok").count()) { await kfm(page, "a => a.wizGo(0)"); await page.waitForFunction(() => { const a = window.__kfm; return !a.generating && !!a.terrain; }, null, { timeout: 90000 }); for (let k = 0; k < 4; k++) await page.click("#wiz-ok"); }
     await page.click("#cer-go"); await page.waitForFunction(() => window.__kfm.sim, null, { timeout: 90000 });
-    await kfm(page, `a => { a.sim.speed = 0; a.sim.policy.mode = 'auto'; a.ffYears(${6 - i}); return 1; }`); await page.evaluate(async () => { await window.__kfm.persist(true); });
+    await kfm(page, `a => { a.sim.speed = 0; a.sim.policy.mode = 'auto'; a.ffYears(${Math.max(0, 6 - i)}); return 1; }`); await page.evaluate(async () => { await window.__kfm.persist(true); });
     // the UI preferences a player changes: the layer window and (Stage 43) the speed panel
     await kfm(page, "a => { a.openSheet('menu'); return 1; }"); await page.waitForSelector("#slot-2 .slot-save"); await page.click("#slot-2 .slot-save"); await page.waitForTimeout(800);
     await kfm(page, "a => { a.openSheet(null); if (a.setToolsOpen) a.setToolsOpen(false); return 1; }");

@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-const B = "https://gusk2020.github.io/kudo-fudo-miseisen/", paths = ["", "stage42/", "stage43/", "stage44/", "stage45/", "stage46/", "stage46b/", "stage46c/", "stage46d/"];
+const B = "https://gusk2020.github.io/kudo-fudo-miseisen/", paths = ["", "stage42/", "stage43/", "stage44/", "stage45/", "stage46/", "stage46b/", "stage46c/", "stage46d/", "stage47/"];
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); let bad = 0;
 for (const p of paths) {
   const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true }); const page = await ctx.newPage(); const cons = [], errs = [];
