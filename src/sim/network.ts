@@ -4,6 +4,7 @@ import { H_TUNNEL, hardnessAt } from "./land";
 import type { Vec } from "../core/types";
 import { modeOf, type EdgeState, type Mode, type RouteEdgeRef, type SimEdge, type SimNode, type SimState, type Standard, type Surface } from "./types";
 import { cellDistKm, type World } from "./world";
+import { centreline48, splitSel48 } from "./align48";
 
 export const pad = (n: number, w = 6) => String(n).padStart(w, "0");
 export function newId(sim: SimState, kind: "node" | "edge" | "route" | "project"): string {
@@ -69,15 +70,15 @@ function buildIndexRaw(sim: SimState, mode: Mode = "road"): NetIndex {
   }
   return { nodeByCell, anyNode, cellEdge, step, roadCells };
 }
-export function edgeLengthKm(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells">): number {
+export function edgeLengthKm(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells" | "sel48">): number {
   const pts = edgePoints(w, sim, e); let s = 0; for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]); return s;
 }
-export function edgePoints(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells">): Vec[] {
-  const pts: Vec[] = e.cells.map((k) => w.cellPos(k));
+export function edgePoints(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells" | "sel48">): Vec[] {
+  const pts: Vec[] = (e.sel48 ?? e.cells).map((k) => w.cellPos(k));   // Stage 48: a new 新幹線/リニア is its centre line (align48.ts), every other edge its cell chain
   pts[0] = sim.nodes[e.a].pos; pts[pts.length - 1] = sim.nodes[e.b].pos; return pts;
 }
 /** Smoothed vector shape for drawing (two Chaikin passes); node endpoints stay exact. */
-export function edgeShape(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells">): Vec[] {
+export function edgeShape(w: World, sim: SimState, e: Pick<SimEdge, "a" | "b" | "cells" | "sel48">): Vec[] {
   let p = edgePoints(w, sim, e);
   for (let it = 0; it < 2 && p.length > 2; it++) {
     const q: Vec[] = [p[0]];
@@ -119,7 +120,8 @@ export function nodeSplitAt(sim: SimState, w: World, idx: NetIndex, cell: number
 export function splitEdge(sim: SimState, w: World, edgeId: string, at: number, nodeId: string): string {
   const e = sim.edges[edgeId]; const id2 = newId(sim, "edge");
   const e2: SimEdge = { ...clone(e), id: id2, a: nodeId, b: e.b, cells: e.cells.slice(at) };
-  const origLen = e.lengthKm; e.b = nodeId; e.cells = e.cells.slice(0, at + 1);
+  const origLen = e.lengthKm; if (e.sel48) { const [s1, s2] = splitSel48(e.cells, e.sel48, at); e.sel48 = s1; e2.sel48 = s2; }   // (Stage 48: each piece keeps its corners; the split cell is a corner of both)
+  e.b = nodeId; e.cells = e.cells.slice(0, at + 1);
   e.lengthKm = edgeLengthKm(w, sim, e); e2.lengthKm = edgeLengthKm(w, sim, e2);
   const f1 = origLen > 0 ? e.lengthKm / (e.lengthKm + e2.lengthKm) : 0.5; e2.traffic = e.traffic * (1 - f1); e.traffic *= f1;
   e.maxGradePct = maxGradePct(w, e.cells); e2.maxGradePct = maxGradePct(w, e2.cells); if (e.curv !== undefined) { e.curv = curvature(w, e.cells); e2.curv = curvature(w, e2.cells); }
@@ -167,7 +169,7 @@ export function facilitySplit(w: World, mode: Mode, part: number[], fine = false
   if (pre.length >= 2) out.push({ cells: pre }); out.push({ cells: mid, fac }); if (post.length >= 2) out.push({ cells: post });
   return out;
 }
-export interface LayOpts { open: boolean; surface: Surface; quality: number; built: number; month: number; standard?: Standard; mode?: Mode; op?: string; facilities?: boolean }
+export interface LayOpts { open: boolean; surface: Surface; quality: number; built: number; month: number; standard?: Standard; mode?: Mode; op?: string; facilities?: boolean; /** Stage 48: keep the centre line of each new edge (align48.ts): a new 新幹線/リニア of a Stage 48 game */ centre48?: boolean }
 /**
  * Lay a grid path onto the network. Steps that already run along an existing edge are shared (designation overlap);
  * everything else becomes new edges. Crossings/touches of existing roads become junctions. Returns the ordered chain.
@@ -210,6 +212,7 @@ export function layPath(sim: SimState, w: World, pathCells: number[], o: LayOpts
     for (const { cells: part, fac } of pieces) {
       const pa = idx.nodeByCell.get(part[0]) ?? nodeAtCell(sim, w, idx, part[0], "junction"), pb = idx.nodeByCell.get(part[part.length - 1]) ?? nodeAtCell(sim, w, idx, part[part.length - 1], "junction"), id = newId(sim, "edge");
       const e: SimEdge = { ...newEdgeDefaults(), id, a: pa, b: pb, cells: part, surface: o.surface, quality: o.quality, built: o.built, open: o.open, state: o.open ? "open" : "closed", standard: o.standard ?? "rural", maxGradePct: maxGradePct(w, part), ...(sim.stage3 ? { curv: curvature(w, part) } : {}), builtMonth: o.open ? o.month : null, region: regionOfCells(w, part), ...(mode === "rail" ? { mode: "rail" as const, op: o.op ?? "jnr" } : {}) };
+      if (o.centre48 && sim.a48 && part.length > 2) { const sel = centreline48(w, part); if (sel.length < part.length) e.sel48 = sel; }
       e.lengthKm = edgeLengthKm(w, sim, e); sim.edges[id] = e; created.push(id); chain.push({ edgeId: id, dir: 1 });
       if (fac) { e.facility = fac; const mid = part[Math.floor(part.length / 2)], near = [...w.cities].sort((p, q) => cellDistKm(w, p.cell, mid) - cellDistKm(w, q.cell, mid))[0], key = `fac:${near.id}:${fac}`, k = (sim.routeCounters[key] = (sim.routeCounters[key] ?? 0) + 1); e.facilityName = `${near.name.replace(/市$/, "")}${k}号${fac === "tunnel" ? "トンネル" : "橋"}`; }
     }

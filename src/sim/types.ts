@@ -35,6 +35,7 @@ export interface SimNode { id: string; kind: NodeKind; cell: number; pos: Vec; c
 
 /** A physical road section between two nodes. Carries only physical state: no route number, no grade. */
 export interface SimEdge { /** Stage 45: a horse-drawn section of a rail-first game before the locomotive (track45.ts): 0 stone guideway, 1 iron rails. Absent = an ordinary railway (or a road) */ horse45?: 0 | 1; /** Stage 40 (#66 B): the grade of the ships on a ferry edge (0 sail, 1 steam, 2 steel); set yearly in 1800 games. Absent = 0 */ shipGrade?: number;
+  /** Stage 48: the corner cells of a new 新幹線/リニア's centre line in a Stage 48 game (a subsequence of `cells`, ends included): the line drawn, tapped and measured is the straight segments between them (align48.ts). Absent = the cell chain itself. */ sel48?: number[];
   id: string; a: string; b: string; cells: number[]; lengthKm: number;
   surface: Surface; quality: number; weathering: number; built: number; // built 0..1
   open: boolean;      // in service (state === "open"); kept for older code paths and saves
@@ -133,6 +134,8 @@ export interface SimState {
   oldCities40?: import("./oldcity40").OldCityDef[];
   /** Stage 40 (Issue #66): new railway lines that failed the technology check, by candidate (city ids and cells), with [year, the longest tunnel that year's technology could dig] (planning.ts RAIL_RETRY_YEARS). 1800-start games only */
   railFail?: Record<string, [number, number]>;
+  /** Stage 48 (a48 games): a corridor whose route search found it already joined by track (< 15 km of NEW track) is not searched again for RAIL_SHORT_YEARS: key (railFailKey) -> year */
+  railShort48?: Record<string, number>;
   /** Stage 41: set on a game loaded from a 判断直前 save point: the automatic mode it was saved in, held back (policy.mode is 'priority') until the decision is made (decision41.ts). Absent = none */
   /** Stage 41: the policy the game was started with (stance of the first era, and its coast / focus); absent in a game made before. See stance41.ts */
   initPolicy?: { stance: import("./eras").EraKey; coast?: "japansea" | "pacific" | "neutral"; focus?: "concentrate" | "disperse" };
@@ -144,6 +147,7 @@ export interface SimState {
   special60?: true;
   /** Stage 42: capital/sub-capital rail trunk duty; only newly-created 1800 games */
   trunk42?: true;
+  a48?: true;                 // Stage 48: rail-first (鉄道重視) games plan about three times as many ordinary railway lines (RAIL_FIRST48 in planning.ts) and lay 新幹線/リニア as continuous centre lines. New games only; needs a47.
   a47?: true;                 // Stage 47: new lines the planner lays take the alignment of their kind (curves for ordinary roads and railways, long straights for expressways and 新幹線, リニア nearly straight; align47.ts). New 1800 games only: a game saved before keeps planning as it did.
   s46?: true;                 // Stage 46 (Issue #103): special lines open at once by the ceremony, are drawn freely (special46.ts), and an existing bridge / tunnel takes a parallel one easily (parallel46.ts); new 1800 games only
   cer46Debt?: number;         // Stage 46: the ceremony's works cost still owed to the national construction pool (bu; capped, never negative)

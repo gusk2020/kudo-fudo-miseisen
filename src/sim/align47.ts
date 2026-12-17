@@ -26,6 +26,12 @@ export const ALIGN47 = {
   barrierSlack: { straight: 0, maglev: 3 } as Record<"straight" | "maglev", number>,
 };
 
+/** Stage 48 (games with `sim.a48`): 新幹線 and リニア are straighter still -- fewer, gentler curves; リニア may run through mountains and under the ground nearly straight (its tunnel costs and the year's technology still apply). Candidates, measured in tests/unit/align48.test.ts. */
+export const ALIGN48 = {
+  tol: { straight: 1.6, maglev: 3.4 } as Record<"straight" | "maglev", number>,
+  reach: { straight: 50, maglev: 160 } as Record<"straight" | "maglev", number>,
+  barrierSlack: { straight: 0.5, maglev: 8 } as Record<"straight" | "maglev", number>,
+};
 /** Which look a new line gets. `maglevOk`: the planner's year / technology / distance say this highgrade railway will open as a リニア. */
 export function alignKind(sim: { a47?: true }, mode: "road" | "rail", std: string, maglevOk: boolean): AlignKind {
   if (!sim.a47) return "plain";   // a game saved before Stage 47 keeps planning exactly as it did
@@ -66,9 +72,9 @@ const maxBarrier = (w: World, cells: number[]) => { let m = 0; for (const k of c
  * Replace stretches of `path` by straight chords where the ground allows. `keep(a, b)`: true for a step that already is part of the network
  * (a chord never replaces a stretch that uses one: existing track is not abandoned). Start and end cells never move.
  */
-export function straighten(w: World, path: number[], kind: "straight" | "maglev", rail: boolean, ease: number, keep?: (a: number, b: number) => boolean): number[] {
+export function straighten(w: World, path: number[], kind: "straight" | "maglev", rail: boolean, ease: number, keep?: (a: number, b: number) => boolean, T: typeof ALIGN47 | typeof ALIGN48 = ALIGN47): number[] {
   const n = path.length; if (n < 4) return path;
-  const tol = ALIGN47.tol[kind], reach = ALIGN47.reach[kind], slack = ALIGN47.barrierSlack[kind], isl = w.t.island[path[0]];
+  const tol = T.tol[kind], reach = T.reach[kind], slack = T.barrierSlack[kind], isl = w.t.island[path[0]];
   const pre = new Float64Array(n); for (let q = 1; q < n; q++) pre[q] = pre[q - 1] + stepCost(w, path[q - 1], path[q], rail, ease);
   const keepAt = new Uint8Array(n); if (keep) for (let q = 1; q < n; q++) if (keep(path[q - 1], path[q])) keepAt[q] = 1;
   const out: number[] = [path[0]]; let i = 0;
@@ -108,7 +114,7 @@ export function meanderVias(w: World, from: number, to: number, variant = 0): nu
 }
 
 /** shaping step of pathfindAligned */
-function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" | "straight" | "maglev", keep?: (a: number, b: number) => boolean, variant = 0): number[] | null {
+function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" | "straight" | "maglev", keep?: (a: number, b: number) => boolean, variant = 0, a48 = false): number[] | null {
   if (kind === "curvy") {
     const s = ALIGN47.noiseCells, base = o.bias, o2: PathOpts = { ...o, bias: (k) => (base ? base(k) : 1) * (1 + (ALIGN47.curvyBase + ALIGN47.curvyRelief * relief(w, k)) * noise(w, k, s, variant)) };
     const vias = meanderVias(w, from, to, variant); if (!vias.length) return pathfind(w, from, to, o2);
@@ -118,7 +124,7 @@ function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" |
   }
   const p = pathfind(w, from, to, o); if (!p) return p;
   // forward, backward, forward: the chord breakpoints of one pass are where the next one can join them into longer runs
-  const kp = keep ? (a: number, b: number) => keep(a, b) || keep(b, a) : undefined, fwd = (q: number[]) => straighten(w, q, kind, !!o.rail, o.ease ?? 0, kp), rev = (q: number[]) => fwd(q.slice().reverse()).reverse();
+  const kp = keep ? (a: number, b: number) => keep(a, b) || keep(b, a) : undefined, fwd = (q: number[]) => straighten(w, q, kind, !!o.rail, o.ease ?? 0, kp, a48 ? ALIGN48 : ALIGN47), rev = (q: number[]) => fwd(q.slice().reverse()).reverse();
   return fwd(rev(fwd(p)));
 }
 
@@ -132,10 +138,10 @@ export function bendOf(w: World, cells: number[]): { bendPerKm: number; km: numb
 export const CURVY_TRIES = 4, CURVY_MORE = 1.1, CURVY_LONGER = 1.25;
 
 /** The planner's path finder: `pathfind`, shaped by the kind of line. `plain` = exactly the old behaviour. A shaped path that visits a cell twice (a loop or a doubling-back) is never used: the plain path is. */
-export function pathfindAligned(w: World, from: number, to: number, o: PathOpts, kind: AlignKind, keep?: (a: number, b: number) => boolean): number[] | null {
+export function pathfindAligned(w: World, from: number, to: number, o: PathOpts, kind: AlignKind, keep?: (a: number, b: number) => boolean, a48 = false): number[] | null {
   if (kind === "plain") return pathfind(w, from, to, o);
   const okPath = (p: number[] | null): p is number[] => !!p && new Set(p).size === p.length && p[0] === from && p[p.length - 1] === to;
-  if (kind !== "curvy") { const p = shaped(w, from, to, o, kind, keep); return okPath(p) ? p : pathfind(w, from, to, o); }
+  if (kind !== "curvy") { const p = shaped(w, from, to, o, kind, keep, 0, a48); return okPath(p) ? p : pathfind(w, from, to, o); }
   const plain = pathfind(w, from, to, o); if (!plain) return okPath(shaped(w, from, to, o, kind, keep)) ? shaped(w, from, to, o, kind, keep) : plain;
   const base = bendOf(w, plain); let best: number[] | null = null, bestBend = -1;
   for (let v = 0; v < CURVY_TRIES; v++) {
