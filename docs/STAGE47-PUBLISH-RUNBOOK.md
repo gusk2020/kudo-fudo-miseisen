@@ -17,3 +17,9 @@ Run "Pages" (workflow_dispatch) on the frozen branch `claude/release-pages-stage
 
 ## Known cautions (from Round 3, NOT fixed here)
 Mountain リニア/新幹線 differ little from 高速道路 in shape; natural-play high-speed lines are fewer (66 planned vs 76); distance-boundary tests are rule-level. Pixel 7a not verified.
+
+## Publication record (2026-12-17) — PUBLISHED
+- Source: PR #120 head `c95dd19f7ae02e9a7538180a8f749121e4d2695e` (Draft, unmerged); PR CI runs 50011996537 and 50011986887 both success before publication.
+- Prep branch `claude/s47-publish-prep-20261217` head `484bac9b27cf98634863b33b75bd2c3cdc4c5db0`; package run 50028992408 success (live vs record 117 files 0 different; assembled 148 files 0 problems; isolation of ten saves 108/108; checks on /stage47/ build: 43 17/17, 44 16/16, 45 9/9, 46 22/22, 46b 30/30, 46c 42/42, 46d 26/26; Stage 47 5/5).
+- Frozen release branch `claude/release-pages-stage47trial-484bac9`, head `47f1a6a222e9291dc1a1936c486113662cd158e3`; Pages run 50031625495 (workflow_dispatch): build, deploy, verify all success. Before: 133 files, 0 different from record. After: 133 earlier files 0 changed, /stage47/ 200, 130 files of /stage47/deployed-sha256.txt match live, problems 0; live browser isolation of ten saves, stage47 trial check, all ten URLs checked in the verify job.
+- Not checked: Pixel 7a; the Claude session itself cannot reach github.io (verification was done by Actions runners). The CI run on the prep branch head (E2E) was still running at publication; app code there is guarded identical to c95dd19.
