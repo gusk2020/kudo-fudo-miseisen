@@ -16,7 +16,7 @@ export type AlignKind = "plain" | "curvy" | "straight" | "maglev";
 /** Tunables (candidates: the owner gave no numbers). */
 export const ALIGN47 = {
   /** curvy: cost multiplier 1 + (BASE + RELIEF * local relief) * noise, noise 0..1 smooth over ~NOISE_CELLS cells (15 km) */
-  curvyBase: 0.55, curvyRelief: 0.9, noiseCells: 3,
+  curvyBase: 0.7, curvyRelief: 1.4, noiseCells: 3,   // round 3: 0.55 / 0.9 left some mountain pairs (長野〜名古屋 road) with fewer bends than the old path; 0.7 / 1.4 (the steeper the ground, the stronger the pull to follow it) fixed all of them in the game world
   /** curvy: waypoints this share of the line's length beside the chord (one on a line of >= meanderMinCells cells, two on >= meanderTwoCells) */
   meanderShare: 0.15, meanderMinCells: 8, meanderTwoCells: 22,
   /** straight / maglev: a straight chord replaces the found path when it costs at most `tol` times as much (same cost terms as the path finder), looking `reach` cells ahead */
@@ -35,8 +35,8 @@ export function alignKind(sim: { a47?: true }, mode: "road" | "rail", std: strin
 
 const hash2 = (i: number, j: number) => { let h = Math.imul(i * 374761393 + j * 668265263 + 1013904223, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** smooth value noise 0..1 on a lattice of `s` cells */
-function noise(w: World, k: number, s: number): number {
-  const x = (k % w.nx) / s, y = ((k / w.nx) | 0) / s, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+function noise(w: World, k: number, s: number, shift = 0): number {
+  const x = (k % w.nx) / s + shift * 17.3, y = ((k / w.nx) | 0) / s + shift * 9.1, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
   const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
@@ -93,12 +93,12 @@ export function straighten(w: World, path: number[], kind: "straight" | "maglev"
  * Each goes to whichever side has the easier ground (less relief, no drawn range, no river) -- so the bend follows the lie of the land, and a hash
  * of the end cells only decides ties. A point that is not land of the same island is tried nearer, then dropped.
  */
-export function meanderVias(w: World, from: number, to: number): number[] {
+export function meanderVias(w: World, from: number, to: number, variant = 0): number[] {
   const x0 = from % w.nx, y0 = (from / w.nx) | 0, x1 = to % w.nx, y1 = (to / w.nx) | 0, L = Math.hypot(x1 - x0, y1 - y0); if (L < ALIGN47.meanderMinCells) return [];
   const nv = L >= ALIGN47.meanderTwoCells ? 2 : 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, isl = w.t.island[from], vias: number[] = [];
   const hard = (k: number) => relief(w, k) + (w.river[k] ? 0.3 : 0) + (w.barrier ? mountainBarrier(w.t.barrier[k], w.t.elev[k]) / 10 : 0);
   const at = (t: number, off: number): number => { const x = Math.round(x0 + (x1 - x0) * t + nx * off), y = Math.round(y0 + (y1 - y0) * t + ny * off); if (x < 0 || y < 0 || x >= w.nx || y >= w.ny) return -1; const k = y * w.nx + x; return w.t.land[k] === 1 && w.t.island[k] === isl ? k : -1; };
-  let flip = hash2(from, to) < 0.5 ? 1 : -1;
+  let flip = hash2(from + variant * 7919, to + variant * 104729) < 0.5 ? 1 : -1;
   for (let q = 0; q < nv; q++) {
     const t = (q + 1) / (nv + 1); let best = -1, bestScore = Infinity;
     for (const sh of [1, -1]) for (const f of [1, 0.7, 0.45]) { const k = at(t, sh * f * ALIGN47.meanderShare * L); if (k < 0) continue; const sc = hard(k) * 2 + hard(at(t - 0.5 / (nv + 1), sh * f * ALIGN47.meanderShare * L * 0.5) >= 0 ? at(t - 0.5 / (nv + 1), sh * f * ALIGN47.meanderShare * L * 0.5) : k) + (f < 1 ? 0.2 * (1 - f) : 0) + (sh === flip ? 0 : 0.02); if (sc < bestScore) { bestScore = sc; best = k; } break; }
@@ -108,10 +108,10 @@ export function meanderVias(w: World, from: number, to: number): number[] {
 }
 
 /** shaping step of pathfindAligned */
-function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" | "straight" | "maglev", keep?: (a: number, b: number) => boolean): number[] | null {
+function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" | "straight" | "maglev", keep?: (a: number, b: number) => boolean, variant = 0): number[] | null {
   if (kind === "curvy") {
-    const s = ALIGN47.noiseCells, base = o.bias, o2: PathOpts = { ...o, bias: (k) => (base ? base(k) : 1) * (1 + (ALIGN47.curvyBase + ALIGN47.curvyRelief * relief(w, k)) * noise(w, k, s)) };
-    const vias = meanderVias(w, from, to); if (!vias.length) return pathfind(w, from, to, o2);
+    const s = ALIGN47.noiseCells, base = o.bias, o2: PathOpts = { ...o, bias: (k) => (base ? base(k) : 1) * (1 + (ALIGN47.curvyBase + ALIGN47.curvyRelief * relief(w, k)) * noise(w, k, s, variant)) };
+    const vias = meanderVias(w, from, to, variant); if (!vias.length) return pathfind(w, from, to, o2);
     const stops = [from, ...vias, to], out: number[] = [];
     for (let q = 0; q + 1 < stops.length; q++) { const seg = pathfind(w, stops[q], stops[q + 1], { ...o2, margin: Math.min(o.margin ?? 14, 12) }); if (!seg) return pathfind(w, from, to, o2); for (const k of seg) if (out[out.length - 1] !== k) out.push(k); }
     return out;
@@ -122,11 +122,29 @@ function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" |
   return fwd(rev(fwd(p)));
 }
 
+/** Bend per km of a path: the heading change between successive ~20 km chords (4 cells) per km -- the grid's 5 km staircase does not count, a real bend does. (The `bendPerKm` of alignMetrics.) */
+export function bendOf(w: World, cells: number[]): { bendPerKm: number; km: number } {
+  const pos = cells.map((k) => w.cellPos(k)); let len = 0; for (let i = 1; i < pos.length; i++) len += Math.hypot(pos[i][0] - pos[i - 1][0], pos[i][1] - pos[i - 1][1]);
+  let bend = 0, bp = NaN, last = 0; for (let i = 4; i < pos.length + 3; i += 4) { const k = Math.min(i, pos.length - 1); if (k === last) break; const h = Math.atan2(pos[k][1] - pos[last][1], pos[k][0] - pos[last][0]); if (!Number.isNaN(bp)) { let d = Math.abs(h - bp); if (d > Math.PI) d = 2 * Math.PI - d; bend += d; } bp = h; last = k; }
+  return { bendPerKm: len > 0 ? bend / len : 0, km: len };
+}
+/** round 3: a curvy line must really have more bends than the plain path it replaces (it must follow the ground, not by luck of the noise); at most CURVY_TRIES shapes of the same line are tried (always the same ones), within a length limit. */
+export const CURVY_TRIES = 4, CURVY_MORE = 1.1, CURVY_LONGER = 1.25;
+
 /** The planner's path finder: `pathfind`, shaped by the kind of line. `plain` = exactly the old behaviour. A shaped path that visits a cell twice (a loop or a doubling-back) is never used: the plain path is. */
 export function pathfindAligned(w: World, from: number, to: number, o: PathOpts, kind: AlignKind, keep?: (a: number, b: number) => boolean): number[] | null {
   if (kind === "plain") return pathfind(w, from, to, o);
-  const p = shaped(w, from, to, o, kind, keep);
-  return p && new Set(p).size === p.length && p[0] === from && p[p.length - 1] === to ? p : pathfind(w, from, to, o);
+  const okPath = (p: number[] | null): p is number[] => !!p && new Set(p).size === p.length && p[0] === from && p[p.length - 1] === to;
+  if (kind !== "curvy") { const p = shaped(w, from, to, o, kind, keep); return okPath(p) ? p : pathfind(w, from, to, o); }
+  const plain = pathfind(w, from, to, o); if (!plain) return okPath(shaped(w, from, to, o, kind, keep)) ? shaped(w, from, to, o, kind, keep) : plain;
+  const base = bendOf(w, plain); let best: number[] | null = null, bestBend = -1;
+  for (let v = 0; v < CURVY_TRIES; v++) {
+    const p = shaped(w, from, to, o, kind, keep, v); if (!okPath(p)) continue;
+    const m = bendOf(w, p); if (m.km > base.km * CURVY_LONGER) continue;
+    if (m.bendPerKm >= base.bendPerKm * CURVY_MORE) return p;
+    if (m.bendPerKm > bestBend) { bestBend = m.bendPerKm; best = p; }
+  }
+  return best ?? plain;   // (the ground leaves no room for a more winding line: the old path, and the report says so)
 }
 
 /** Measures for comparing two paths (grid cells), in km: sinuosity = length / end-to-end; turn = heading change per km (as network.curvature); straightKm = longest stretch within `tolCells` of its own chord. */
@@ -142,4 +160,32 @@ export function alignMetrics(w: World, cells: number[], tolCells = 1) {
   // bend: heading change between successive ~20 km chords per km -- the grid's 5 km staircase does not count, a real bend does
   let bend = 0, bp = NaN, last = 0; for (let i = 4; i < pos.length + 3; i += 4) { const k = Math.min(i, pos.length - 1); if (k === last) break; const h = Math.atan2(pos[k][1] - pos[last][1], pos[k][0] - pos[last][0]); if (!Number.isNaN(bp)) { let d = Math.abs(h - bp); if (d > Math.PI) d = 2 * Math.PI - d; bend += d; } bp = h; last = k; }
   return { km: len, sinuosity: chord > 0 ? len / chord : 1, turnPerKm: len > 0 ? turn / len : 0, bendPerKm: len > 0 ? bend / len : 0, straightKm: best };
+}
+
+/**
+ * Stage 47 (round 3): the length of NEW track a path would lay, measured the way the laid edges are (Euclidean distance between successive cell
+ * centres, so a diagonal step is longer than a straight one), counting only steps that are not already part of the network (`shared`).
+ * A path that is cut into several edges, or that rejoins existing track in the middle, is measured step by step, so splitting does not change it.
+ */
+export function newTrackKm(w: World, path: number[], shared: (a: number, b: number) => boolean): number {
+  let km = 0; for (let q = 1; q < path.length; q++) if (!shared(path[q - 1], path[q])) { const a = w.cellPos(path[q - 1]), b = w.cellPos(path[q]); km += Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  return km;
+}
+
+/**
+ * Which shape (and so which predicted kind) a new high-grade railway gets. The kind that really counts at opening (engine.maglevOpens) depends on the km of
+ * NEW track, which depends on the path, which depends on the shape -- a circle. It is cut here, in at most two path searches and always in the same way:
+ *   1. year / technology / policy do not allow a リニア at all                        -> 新幹線 shape.
+ *   2. the リニア shape lays >= minKm of new track                                    -> リニア (shape and prediction agree).
+ *   3. otherwise the 新幹線 shape: if it lays < minKm                                  -> 新幹線 (agree).
+ *   4. otherwise (only the 新幹線 shape reaches minKm, the リニア shape does not)       -> the リニア-shaped path is kept (the shorter new track), which opens as a 新幹線;
+ *      the prediction is then 新幹線 (made from the laid km by the caller), so prediction and opening still agree.
+ * Never loops, never depends on the order of anything but the two paths. `maglevOk` is the opening's own rule asked with an unlimited km.
+ */
+export function chooseHighgrade(maglevOk: boolean, shape: (maglev: boolean) => number[] | null, newKm: (p: number[]) => number, minKm: number): { path: number[]; kind: "maglev" | "hsr"; rule: 1 | 2 | 3 | 4 } | null {
+  if (!maglevOk) { const p = shape(false); return p ? { path: p, kind: "hsr", rule: 1 } : null; }
+  const pm = shape(true); if (!pm) return null;
+  if (newKm(pm) >= minKm) return { path: pm, kind: "maglev", rule: 2 };
+  const ph = shape(false); if (!ph) return { path: pm, kind: "hsr", rule: 4 };
+  return newKm(ph) < minKm ? { path: ph, kind: "hsr", rule: 3 } : { path: pm, kind: "hsr", rule: 4 };
 }

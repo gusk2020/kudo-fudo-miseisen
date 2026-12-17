@@ -7,7 +7,7 @@ import { realWorld } from "./simhelp";
 const { w } = realWorld(true);
 const city = (n: string) => w.cities.find((c) => c.name === n || c.name.startsWith(n))!.cell;
 // same seed-free world, same endpoints: flat Kanto (plain) and the Chubu / Kinki mountains
-const PAIRS: Record<string, [string, string][]> = { plain: [["東京", "宇都宮市"], ["東京", "水戸市"], ["東京", "前橋市"], ["大阪市", "岡山市"], ["東京", "名古屋市"]], mountain: [["長野市", "名古屋市"], ["富山市", "岐阜市"], ["甲府市", "静岡市"], ["福井市", "岐阜市"]] };
+const PAIRS: Record<string, [string, string][]> = { plain: [["東京", "宇都宮市"], ["東京", "水戸市"], ["東京", "前橋市"], ["大阪市", "岡山市"], ["東京", "名古屋市"]], mountain: [["長野市", "名古屋市"], ["富山市", "岐阜市"], ["甲府市", "静岡市"], ["福井市", "岐阜市"], ["長野市", "甲府市"], ["金沢市", "福井市"]] };
 const KINDS: { name: string; kind: AlignKind; rail: boolean }[] = [
   { name: "road", kind: "curvy", rail: false }, { name: "hwy", kind: "straight", rail: false }, { name: "rail", kind: "curvy", rail: true }, { name: "hsr", kind: "straight", rail: true }, { name: "maglev", kind: "maglev", rail: true },
 ];
@@ -26,6 +26,8 @@ describe("Stage 47: new lines' alignment by kind", () => {
       for (const k of ["road", "rail"]) { expect(r[k].n.bend, k).toBeGreaterThan(r[k].o.bend * 1.15); expect(r[k].n.sin, k).toBeGreaterThanOrEqual(r[k].o.sin); }
       for (const k of ["hwy", "hsr"]) { expect(r[k].n.straight, k).toBeGreaterThanOrEqual(r[k].o.straight); expect(r[k].n.bend, k).toBeLessThan(r[k].o.bend * 0.8); }
       expect(r.maglev.n.straight).toBeGreaterThanOrEqual(r.hsr.n.straight); expect(r.maglev.n.bend).toBeLessThanOrEqual(r.hsr.n.bend + 1e-9);
+      // round 3: no mountain pair is left with FEWER bends than the old path for ordinary road / railway (長野〜名古屋 used to), and 新幹線 / リニア are never more winding than the old path
+      if (terrain === "mountain") for (const k of ["road", "rail"]) { const kk = KINDS.find((x) => x.name === k)!, rail = kk.rail; PAIRS.mountain.forEach(([a, b]) => { const o = alignMetrics(w, pathfindAligned(w, city(a), city(b), { rail, margin: 16 }, "plain")!), n = alignMetrics(w, pathfindAligned(w, city(a), city(b), { rail, margin: 16 }, "curvy")!); out.push(`pair ${k} ${a}-${b}: bend ${o.bendPerKm.toFixed(4)} -> ${n.bendPerKm.toFixed(4)} km ${o.km.toFixed(0)} -> ${n.km.toFixed(0)}`); expect(n.bendPerKm, `${k} ${a}-${b}`).toBeGreaterThanOrEqual(o.bendPerKm * 0.95); }); }
       // not a ruler line through the terrain: the straightened path is never absurdly longer than the old one
       for (const k of KINDS) expect(r[k.name].n.km / r[k.name].o.km, k.name).toBeLessThan(k.kind === "maglev" ? 1.2 : 1.3);
     });

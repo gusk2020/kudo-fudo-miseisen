@@ -4,12 +4,13 @@
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 const out = process.argv[2] || "docs/stage47-evidence"; mkdirSync(out, { recursive: true });
-const PAIRS = { plain: ["東京", "名古屋市"], mountain: ["長野市", "名古屋市"] };
+const PAIRS = process.env.PAIRS ? JSON.parse(process.env.PAIRS) : { plain: ["東京", "名古屋市"], mountain: ["長野市", "名古屋市"] };   // PAIRS / MODES / PREFIX: round 3 draws more pairs, and only the current code (a47 on)
+const MODES = process.env.MODES ? process.env.MODES.split(",") : ["s46d", "s47"], PREFIX = process.env.PREFIX ?? "";
 const KINDS = [["road", "road", "standard"], ["hwy", "road", "highgrade"], ["rail", "rail", "standard"], ["hsr", "rail", "highgrade"], ["maglev", "rail", "highgrade"]];
 const VIEWS = { phone: { width: 412, height: 915 }, wide: { width: 1280, height: 800 } };
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"] });
 const report = [];
-for (const mode of ["s46d", "s47"]) for (const [region, [from, to]] of Object.entries(PAIRS)) {
+for (const mode of MODES) for (const [region, [from, to]] of Object.entries(PAIRS)) {
   const ctx = await browser.newContext({ viewport: VIEWS.phone, deviceScaleFactor: 2 }), page = await ctx.newPage(); await page.addInitScript(() => { window.process = { env: {} }; });   /* (dev server only: the production build defines process.env) */ page.on("dialog", (d) => void d.accept()); const errs = []; page.on("pageerror", (e) => errs.push(String(e)));
   await page.goto("http://127.0.0.1:5173/?nointro"); await page.waitForFunction(() => window.__kfm?.world, null, { timeout: 400000 });
   await page.evaluate(() => { const a = window.__kfm; a.era86.stance = "shubun"; if (a.wizGo) a.wizGo(3); });
@@ -38,7 +39,7 @@ for (const mode of ["s46d", "s47"]) for (const [region, [from, to]] of Object.en
     await page.setViewportSize(vs);
     await page.waitForTimeout(800); await page.evaluate(() => window.dispatchEvent(new Event("resize"))); await page.waitForTimeout(800);
     const z = await page.evaluate(([f, t, W, H]) => { const a = window.__kfm, p = a.world.cities.find((c) => c.name === f).pos, q = a.world.cities.find((c) => c.name === t).pos, dx = Math.abs(p[0] - q[0]) + 40, dy = Math.abs(p[1] - q[1]) + 40, z = Math.min((W - 60) / dx, (H * (W < 600 ? 0.42 : 0.7)) / dy); a.r.setView({ cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 - (W < 600 ? H * 0.12 : 0) / z, zoom: z }); return z; }, [from, to, vs.width, vs.height]);
-    await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/${mode}-${region}-${vn}.png` }); report.at(-1)["zoom_" + vn] = z;
+    await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/${PREFIX}${mode}-${region}-${vn}.png` }); report.at(-1)["zoom_" + vn] = z;
   }
   if (errs.length) report.at(-1).errors = errs; await ctx.close();
 }

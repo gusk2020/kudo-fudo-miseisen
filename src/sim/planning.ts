@@ -12,8 +12,8 @@ import { dist } from "../core/geom";
 import { refBias, referenceGrids } from "./reference";
 import { buildIndex, facilitySplit, layPath, newId, nodeAtCell, stepKey } from "./network";
 import { HARD_ROCK_M, crossingEase, facilityCostMult, isWaterTunnel, techAt, techYear, waterTechAt } from "./tech";
-import { accessDeficit, maglevOpens, ev, projLabel, rand, yearOf } from "./engine";
-import { alignKind, pathfindAligned } from "./align47";
+import { MAGLEV_MIN_KM, accessDeficit, maglevOpens, ev, projLabel, rand, yearOf } from "./engine";
+import { alignKind, chooseHighgrade, newTrackKm, pathfindAligned } from "./align47";
 import { CAPACITY, RAIL_CAPACITY as RAIL_CAP, edgeSpeed, type Analysis } from "./demand";
 import { trackCapK } from "./track45";
 const edgeKmh = (e: SimEdge) => edgeSpeed(e);
@@ -271,9 +271,12 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
       const a = w.cities[c.a], aCell = c.fromCell ?? a.cell, aName = c.fromName ?? a.name, b = c.b !== undefined ? w.cities[c.b] : null, bCell = b ? b.cell : c.toCell!, bName = b ? b.name : c.toName ?? "既設線", idx = buildIndex(sim, "rail"), ref = referenceGrids(w), std = c.std ?? "rural";
       const maglevPlan = (km: number) => std === "highgrade" && maglevOpens(sim, y, km);   // Stage 47: the opening's own rule (engine.ts), asked at planning time with the NEW track's km
       const shape = (kindOk: boolean) => pathfindAligned(w, aCell, bCell, { rail: true, ease: crossingEase(sim.tech, y), bias: (k) => refBias(ref.rail)(k) * (idx.roadCells.has(k) ? 1.6 : 1), margin: 16 }, alignKind(sim, "rail", std, kindOk), (p, q) => idx.step.has(stepKey(p, q)));
-      const newKmOf = (pa: number[]) => pa.filter((k, q) => q > 0 && !idx.step.has(stepKey(pa[q - 1], k))).length * w.cell;
-      let path = shape(maglevPlan(dist(w.cellPos(aCell), w.cellPos(bCell)))); yield; if (!path) continue;   // a new line is a direct one: existing track is not discounted
-      if (sim.a47 && std === "highgrade" && !maglevPlan(newKmOf(path)) && maglevPlan(dist(w.cellPos(aCell), w.cellPos(bCell)))) { const p2 = shape(false); if (p2) path = p2; }   // end points far apart but most of the way is existing track: it opens as a 新幹線, so it is not drawn as a リニア
+      const legacyKmOf = (pa: number[]) => pa.filter((k, q) => q > 0 && !idx.step.has(stepKey(pa[q - 1], k))).length * w.cell, sharedStep = (p: number, q: number) => idx.step.has(stepKey(p, q));
+      const newKmOf = (pa: number[]) => sim.a47 ? newTrackKm(w, pa, sharedStep) : legacyKmOf(pa);   // Stage 47: the real new-track km (diagonals, rejoined existing track), the one the opening measures; older games keep the old count
+      let path: number[] | null;
+      if (sim.a47 && std === "highgrade") { const ch = chooseHighgrade(maglevOpens(sim, y, Infinity), shape, newKmOf, MAGLEV_MIN_KM); path = ch ? ch.path : null; }   // Stage 47 round 3: shape and predicted kind chosen from the NEW km of the actual paths, both ways (see chooseHighgrade)
+      else path = shape(maglevPlan(dist(w.cellPos(aCell), w.cellPos(bCell))));   // a new line is a direct one: existing track is not discounted
+      yield; if (!path) continue;
       const newKm = newKmOf(path); if ((globalThis as any).__DBG) console.log("try", aName, bName, "newKm", newKm, "len", path.length * w.cell);
       if (c.reason.startsWith(TRUNK_TAG)) {   // Stage 42: on the trunk, track that lies there closed / dormant / abandoned is brought back first (one project), before anything new is laid
         const dead = [...new Set(path.map((k, q) => (q > 0 ? idx.step.get(stepKey(path[q - 1], k))?.edge : undefined)).filter((id): id is string => !!id))].map((id) => sim.edges[id]).filter((e) => !!e && modeOf(e) === "rail" && e.built >= 1 && e.state !== "open" && !busy.has(e.id));
