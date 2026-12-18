@@ -64,4 +64,4 @@ export function waterTechAt(wk: number, year: number): WaterTechNow {
   return { yEff, reachKm: capped(wk * at(TUNNEL_KM, yEff)), costMult: f, timeMult: f };
 }
 /** True for the edges the water-tunnel rule governs: a tunnel that is a fixed link across water (named link:...). */
-export const isWaterTunnel = (e: { facility?: string; facilityName?: string }) => e.facility === "tunnel" && (e.facilityName ?? "").startsWith("link:");
+export const isWaterTunnel = (e: { facility?: string; facilityName?: string }) => e.facility === "tunnel" && ((e.facilityName ?? "").startsWith("link:") || (e.facilityName ?? "").startsWith("deep:"));   // (Stage 48 round 3: the deep-sea リニア tunnel, deepsea48.ts, follows the same underwater rule)

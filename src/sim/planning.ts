@@ -12,6 +12,7 @@ import { dist } from "../core/geom";
 import { refBias, referenceGrids } from "./reference";
 import { buildIndex, facilitySplit, layPath, newId, nodeAtCell, stepKey } from "./network";
 import { HARD_ROCK_M, crossingEase, facilityCostMult, isWaterTunnel, techAt, techYear, waterTechAt } from "./tech";
+import { DEEP48, compressSea48, deepFeasible48, deepOk48, hasSea48, newTrackKm48 } from "./deepsea48";
 import { MAGLEV_MIN_KM, accessDeficit, maglevOpens, ev, projLabel, rand, yearOf } from "./engine";
 import { alignKind, chooseHighgrade, newTrackKm, pathfindAligned } from "./align47";
 import { CAPACITY, RAIL_CAPACITY as RAIL_CAP, edgeSpeed, type Analysis } from "./demand";
@@ -23,7 +24,7 @@ import { mountainCost, pathfind, type World } from "./world";
 import { burdenCost, terrainGate } from "./land";
 
 /** A long tunnel or bridge costs several times as much per km as the open line. */
-export const facCost = (e: SimEdge, sim?: Pick<SimState, "tech" | "startYear" | "month">) => (e.facility === "tunnel" ? 3 : e.facility === "bridge" ? 2.2 : 1) * (e.facility && sim?.tech ? (sim.tech.wk !== undefined && isWaterTunnel(e) ? waterTechAt(sim.tech.wk, sim.startYear + Math.floor(sim.month / 12)).costMult : facilityCostMult(sim.tech, sim.startYear + Math.floor(sim.month / 12))) : 1) * (1 + Math.min(0.5, (e.curv ?? 0) * 0.3));
+export const facCost = (e: SimEdge, sim?: Pick<SimState, "tech" | "startYear" | "month">) => (e.facility === "tunnel" ? 3 : e.facility === "bridge" ? 2.2 : 1) * (e.facility && sim?.tech ? (sim.tech.wk !== undefined && isWaterTunnel(e) ? waterTechAt(sim.tech.wk, sim.startYear + Math.floor(sim.month / 12)).costMult : facilityCostMult(sim.tech, sim.startYear + Math.floor(sim.month / 12))) : 1) * (1 + Math.min(0.5, (e.curv ?? 0) * 0.3)) * ((e.facilityName ?? "").startsWith("deep:") ? 1 + (e.lengthKm ?? 0) / 60 : 1);   // (Stage 48 round 3: a deep-sea リニア tunnel costs more the longer it is: DEEP48.depthKm)
 export const MAX_TUNNEL_PROJECTS = 3;
 /** Stage 7: a new road is laid beside an existing connection only when it cuts the way to at most this share of the cells (a real shortcut). */
 export const DETOUR_CUT = 0.75;
@@ -230,11 +231,13 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
     else if ((e.state === "closed" || e.state === "lost") && e.reviveYears >= reviveRule(sim.e2200, y, 0, 3).years && dl.railBuild > 0.3 && !e.convertedTo) cands.push({ score: 2 + (an.potential.get(e.id) ?? 0) / 90, kind: "restore", edge: e, reason: `沿線需要${Math.round(an.potential.get(e.id) ?? 0)}人/日が${e.reviveYears}年続いている` });
   }
   const dens = (c: { pop: number }) => c.pop, rdef = accessDeficit(w, an), rc = reconOf(sim) ? { y, meanCore: reconMeanCore(sim, w) } : undefined;
+  const deepPair = deepOk48(sim, y) && maglevOpens(sim, y, Infinity);   // Stage 48 round 3: only a game with the Stage 48 switch, the water technology and a year / policy that allows a リニア at all
   for (let i = 0; i < nc; i++) for (let j = i + 1; j < nc; j++) {
-    const a = w.cities[i], b = w.cities[j]; if (a.island !== b.island) continue; const d = dist(a.pos, b.pos); if (d < (RF?.minPairKm ?? 40) || d > (RF?.maxPairKm ?? 260)) continue;
+    const a = w.cities[i], b = w.cities[j]; if (a.island !== b.island && !deepPair) continue; const d = dist(a.pos, b.pos); if (d < (RF?.minPairKm ?? 40) || d > (RF?.maxPairKm ?? 260)) continue;   // (Stage 48 round 3: a deep-sea リニア may join two islands: deepPair, above)
     const tt = an.TT[i * nc + j], tr = an.T[i * nc + j], railSvc = isFinite(tt) ? Math.min(1, d / (tt * 60)) : 0, roadSvc = isFinite(tr) ? Math.min(1, d / (tr * 40)) : 0, svc = Math.max(railSvc, rf ? Math.min(railSvc + 0.3, roadSvc * competeWeight(dl, "road")) : roadSvc * competeWeight(dl, "road")); if (svc > (RF?.svcMax ?? 0.65)) continue;   // (Stage 45: in a rail-first era a good ROAD does not make a railway unnecessary; only rail service does)
     const pa = dens(sim.cities[a.id]), pb = dens(sim.cities[b.id]), unmet = (Math.pow(pa * pb, 0.65) / Math.pow(d, 1.25)) * (1 - svc) * 1e-3;
     const big = Math.min(pa, pb) > 400000, std: Standard = dl.hsr > 0.45 && y >= 1955 && big && d >= 120 ? "highgrade" : y >= 1960 ? "standard" : "rural";
+    if (a.island !== b.island && (std !== "highgrade" || d > DEEP48.maxRunKm * 3)) continue;   // Stage 48 round 3: two islands are joined only by a high-speed (リニア) candidate
     const cf = corridorFactor(sim, w, rdef, i, j, rc);
     if (r48 && std === "highgrade" && (svc > RAIL_FIRST45.svcMax || d > RAIL_FIRST45.maxPairKm)) continue;   // Stage 48: the wider 'not served by rail' test is for ordinary lines; a 新幹線/リニア candidate keeps Stage 45's
     cands.push({ score: (Math.log10(1 + unmet * 30) * (0.5 + dl.railBuild) + (std === "highgrade" ? 0.5 * dl.hsr : 0)) * cf.f * (rail18 ? RAIL_NEW_FACTOR : 1) + (rail18 ? 0 : cf.add), kind: "new", a: i, b: j, std: rail18 && std === "highgrade" ? "standard" : std, reason: `${a.name}〜${b.name}間(${Math.round(d)}km)の鉄道が${isFinite(tt) ? `所要${tt.toFixed(1)}時間` : "未整備"}${cf.why}` });
@@ -287,11 +290,17 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
     if (c.kind === "new" && c.a !== undefined && (c.b !== undefined || c.toCell !== undefined) && !railFailCooling(sim, w, c, y) && !shortCooling48(sim, w, c, y) && pf-- > 0) {
       const a = w.cities[c.a], aCell = c.fromCell ?? a.cell, aName = c.fromName ?? a.name, b = c.b !== undefined ? w.cities[c.b] : null, bCell = b ? b.cell : c.toCell!, bName = b ? b.name : c.toName ?? "既設線", idx = buildIndex(sim, "rail"), ref = referenceGrids(w), std = c.std ?? "rural";
       const maglevPlan = (km: number) => std === "highgrade" && maglevOpens(sim, y, km);   // Stage 47: the opening's own rule (engine.ts), asked at planning time with the NEW track's km
-      const shape = (kindOk: boolean) => pathfindAligned(w, aCell, bCell, { rail: true, ease: crossingEase(sim.tech, y), bias: (k) => refBias(ref.rail)(k) * (idx.roadCells.has(k) ? 1.6 : 1), margin: 16 }, alignKind(sim, "rail", std, kindOk), (p, q) => idx.step.has(stepKey(p, q)), !!sim.a48);
+      const deepAllowed = std === "highgrade" && deepOk48(sim, y);   // Stage 48 round 3: only the リニア shape of a Stage 48 game may use the sea
+      const shapeDeep = (kindOk: boolean, sea: boolean) => pathfindAligned(w, aCell, bCell, { rail: true, ease: crossingEase(sim.tech, y), bias: (k) => refBias(ref.rail)(k) * (idx.roadCells.has(k) ? 1.6 : 1), margin: 16, ...(sea && kindOk && deepAllowed ? { sea: DEEP48.seaCost } : {}) }, alignKind(sim, "rail", std, kindOk), (p, q) => idx.step.has(stepKey(p, q)), !!sim.a48);
+      const shape = (kindOk: boolean) => shapeDeep(kindOk, false);
       const legacyKmOf = (pa: number[]) => pa.filter((k, q) => q > 0 && !idx.step.has(stepKey(pa[q - 1], k))).length * w.cell, sharedStep = (p: number, q: number) => idx.step.has(stepKey(p, q));
-      const newKmOf = (pa: number[]) => sim.a47 ? newTrackKm(w, pa, sharedStep) : legacyKmOf(pa);   // Stage 47: the real new-track km (diagonals, rejoined existing track), the one the opening measures; older games keep the old count
+      const newKmOf = (pa: number[]) => sim.a48 && std === "highgrade" ? newTrackKm48(w, pa, sharedStep) : sim.a47 ? newTrackKm(w, pa, sharedStep) : legacyKmOf(pa);   // Stage 48 round 3: a high-speed line is measured on its centre line (the km the edges will have, and the opening's 120 km rule counts), sea runs shore to shore   // Stage 47: the real new-track km (diagonals, rejoined existing track), the one the opening measures; older games keep the old count
       let path: number[] | null;
-      if (sim.a47 && std === "highgrade") { const ch = chooseHighgrade(maglevOpens(sim, y, Infinity), shape, newKmOf, MAGLEV_MIN_KM); path = ch ? ch.path : null; }   // Stage 47 round 3: shape and predicted kind chosen from the NEW km of the actual paths, both ways (see chooseHighgrade)
+      if (sim.a47 && std === "highgrade") {
+        const mOk = maglevOpens(sim, y, Infinity); let ch = chooseHighgrade(mOk, (m) => shapeDeep(m, true), newKmOf, MAGLEV_MIN_KM);
+        // Stage 48 round 3: a path under the sea stands only as a リニア (rule 2) within the year's underwater reach; otherwise the line is planned over land exactly as before
+        if (ch && hasSea48(w, ch.path) && (ch.kind !== "maglev" || !deepFeasible48(sim, w, ch.path, y))) ch = chooseHighgrade(mOk, shape, newKmOf, MAGLEV_MIN_KM);
+        path = ch ? ch.path : null; }   // Stage 47 round 3: shape and predicted kind chosen from the NEW km of the actual paths, both ways (see chooseHighgrade)
       else path = shape(maglevPlan(dist(w.cellPos(aCell), w.cellPos(bCell))));   // a new line is a direct one: existing track is not discounted
       yield; if (!path) continue;
       const newKm = newKmOf(path); if ((globalThis as any).__DBG) console.log("try", aName, bName, "newKm", newKm, "len", path.length * w.cell);
@@ -301,11 +310,12 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
           ev(sim, "project", `復活計画: ${projLabel(sim, p)}`, p.reason, { project: p.id }); made++; nNew++; yield; continue; }
       }
       if (newKm < (c.local ? 6 : 15)) { if (r48) (sim.railShort48 ??= {})[railFailKey(w, c)] = y; continue; }
-      const tcR = techCheck(sim, w, "rail", path, y); if (!tcR.ok) { if (sim.rules1800) (sim.railFail ??= {})[railFailKey(w, c)] = [y, sim.tech ? techAt(sim.tech.k, y).tunnelKm : 0]; continue; }   // not buildable with this year's tunnelling (yet)
-      if (!affordable(sim, w, "rail", path, newKm, RAIL_UNIT[std], c.reason.startsWith(TRUNK_TAG) ? Math.max(railPurse(sim), TRUNK_PURSE_SHARE * sim.macro.budgetBu * 12) : railPurse(sim), y)) continue;   // (Stage 42: the trunk leg is judged against a national share of the budget, so a road-first policy cannot starve it; it is still paid for)
+      const lp = compressSea48(w, path);   // Stage 48 round 3: from here the sea runs are single shore-to-shore steps (a deep tunnel edge each)
+      const tcR = techCheck(sim, w, "rail", lp, y); if (!tcR.ok) { if (sim.rules1800) (sim.railFail ??= {})[railFailKey(w, c)] = [y, sim.tech ? techAt(sim.tech.k, y).tunnelKm : 0]; continue; }   // not buildable with this year's tunnelling (yet)
+      if (!affordable(sim, w, "rail", lp, newKm, RAIL_UNIT[std], c.reason.startsWith(TRUNK_TAG) ? Math.max(railPurse(sim), TRUNK_PURSE_SHARE * sim.macro.budgetBu * 12) : railPurse(sim), y)) continue;   // (Stage 42: the trunk leg is judged against a national share of the budget, so a road-first policy cannot starve it; it is still paid for)
       const jnrEra = sim.dials.privatize < 0.5, privateOk = !!b && Math.min(sim.cities[a.id].pop, sim.cities[b.id].pop) > PRIVATE_MIN_POP && dist(a.pos, b.pos) < PRIVATE_MAX_KM,   /* Stage 7: private companies enter the busier corridors the national railway serves poorly, so the two compete */ localPrivate = !!c.local && !jnrEra;
       let op = "jnr"; if (c.local && !localPrivate) op = "jnr"; else if (!jnrEra || privateOk) { const anchorIsA = !b || basePop(sim, w, a) >= basePop(sim, w, b), id = `p.${anchorIsA ? a.id : b!.id}`, anchor = anchorIsA ? a : b!; if (!sim.operators[id]) sim.operators[id] = { id, name: `${baseName(anchor.name)}${jnrEra ? "電鉄" : "鉄道"}`, kind: "private", since: y, note: "新規参入の鉄道事業者(架空の事業者名)" } as Operator; op = id; }
-      const l = layPath(sim, w, path, { facilities: !!sim.stage3, open: false, surface: "paved", quality: 88, built: 0, month: sim.month, standard: std, mode: "rail", op, ...(sim.a48 && std === "highgrade" ? { centre48: true } : {}) }); if (!l.created.length) continue;
+      const l = layPath(sim, w, lp, { facilities: !!sim.stage3, open: false, surface: "paved", quality: 88, built: 0, month: sim.month, standard: std, mode: "rail", op, ...(sim.a48 && std === "highgrade" ? { centre48: true, deep48: lp !== path } : {}) }); if (!l.created.length) continue;
       const es = l.created.map((id) => sim.edges[id]), cost = es.reduce((s2, x) => s2 + x.lengthKm * RAIL_UNIT[std] * (1 + x.maxGradePct * 0.08) * facCost(x, sim) * mtnCost(w, sim, "rail", x.cells, y), 0);
       const p = createProject(sim, "new", "JP", nodeAtCell(sim, w, idx, aCell, "junction"), nodeAtCell(sim, w, idx, bCell, "junction"), l.created, l.chain, cost, c.reason, c.score); p.mode = "rail"; p.op = op; p.status = "concept"; if (sim.a47 && std === "highgrade") p.m47 = maglevPlan(es.reduce((t, x) => t + x.lengthKm, 0)) ? "maglev" : "hsr"; techRoll(sim, p, tcR.hard, y, `${aName}〜${bName}`);
       ev(sim, "project", `${std === "highgrade" ? "高速新線" : "新線"}構想: ${aName}〜${bName}(${Math.round(es.reduce((s2, x) => s2 + x.lengthKm, 0))}km・${sim.operators[op]?.name ?? "国鉄"})`, c.reason, { project: p.id }); made++; if (c.local) nLocal++; else nNew++; if (std === "highgrade") nHg++; yield;

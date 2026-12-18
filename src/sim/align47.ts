@@ -54,7 +54,8 @@ function relief(w: World, k: number): number {
 }
 
 /** Cost of one step, the same terms as pathfind's (slope, river, drawn-range barrier), without the reference-corridor bias. */
-function stepCost(w: World, c: number, n: number, rail: boolean, ease: number): number {
+function stepCost(w: World, c: number, n: number, rail: boolean, ease: number, sea?: number): number {
+  if (sea && (w.t.land[n] !== 1 || w.t.land[c] !== 1)) return Math.hypot((n % w.nx) - (c % w.nx), ((n / w.nx) | 0) - ((c / w.nx) | 0)) * w.cell * sea;   // Stage 48 round 3: open sea under a deep-sea リニア tunnel (deepsea48.ts)
   const t = w.t, dkm = Math.hypot((n % w.nx) - (c % w.nx), ((n / w.nx) | 0) - ((c / w.nx) | 0)) * w.cell, slope = Math.abs(t.elev[n] - t.elev[c]) / (dkm * 1000) * 100, ez = 1 - ease;
   let f = rail ? 1 + ez * (0.18 * slope + 0.06 * slope * slope + (w.river[n] ? 0.3 : 0) + (t.elev[n] > 1200 ? 0.6 : 0)) : 1 + ez * (0.07 * slope + 0.012 * slope * slope + (w.river[n] ? 0.5 : 0) + (t.ridge[n] > 0.5 ? 0.35 : 0) + (t.elev[n] > 1500 ? 0.5 : 0));
   const mb = w.barrier ? mountainBarrier(t.barrier[n], t.elev[n]) * (1 + slope / 8) : 0; if (mb > 0) f += mb * (rail ? (t.elev[n] > 1300 ? 5 : 1.3) : 1) * Math.max(0.4, 1 - 1.4 * ease);
@@ -72,10 +73,10 @@ const maxBarrier = (w: World, cells: number[]) => { let m = 0; for (const k of c
  * Replace stretches of `path` by straight chords where the ground allows. `keep(a, b)`: true for a step that already is part of the network
  * (a chord never replaces a stretch that uses one: existing track is not abandoned). Start and end cells never move.
  */
-export function straighten(w: World, path: number[], kind: "straight" | "maglev", rail: boolean, ease: number, keep?: (a: number, b: number) => boolean, T: typeof ALIGN47 | typeof ALIGN48 = ALIGN47): number[] {
+export function straighten(w: World, path: number[], kind: "straight" | "maglev", rail: boolean, ease: number, keep?: (a: number, b: number) => boolean, T: typeof ALIGN47 | typeof ALIGN48 = ALIGN47, sea?: number): number[] {
   const n = path.length; if (n < 4) return path;
   const tol = T.tol[kind], reach = T.reach[kind], slack = T.barrierSlack[kind], isl = w.t.island[path[0]];
-  const pre = new Float64Array(n); for (let q = 1; q < n; q++) pre[q] = pre[q - 1] + stepCost(w, path[q - 1], path[q], rail, ease);
+  const pre = new Float64Array(n); for (let q = 1; q < n; q++) pre[q] = pre[q - 1] + stepCost(w, path[q - 1], path[q], rail, ease, sea);
   const keepAt = new Uint8Array(n); if (keep) for (let q = 1; q < n; q++) if (keep(path[q - 1], path[q])) keepAt[q] = 1;
   const out: number[] = [path[0]]; let i = 0;
   while (i < n - 1) {
@@ -83,7 +84,7 @@ export function straighten(w: World, path: number[], kind: "straight" | "maglev"
     for (let j = Math.min(n - 1, i + reach); j >= i + 3; j--) {
       let kept = false; for (let q = i + 1; q <= j; q++) if (keepAt[q]) { kept = true; break; } if (kept) continue;
       const ln = gridLine(w, path[i], path[j]); let ok = true, cost = 0;
-      for (let q = 0; q < ln.length; q++) { const k = ln[q]; if (w.t.land[k] !== 1 || w.t.island[k] !== isl) { ok = false; break; } if (q) cost += stepCost(w, ln[q - 1], k, rail, ease); }
+      for (let q = 0; q < ln.length; q++) { const k = ln[q]; if (sea ? w.t.land[k] === 2 : w.t.land[k] !== 1 || w.t.island[k] !== isl) { ok = false; break; } if (q) cost += stepCost(w, ln[q - 1], k, rail, ease, sea); }
       if (!ok || cost > tol * (pre[j] - pre[i]) + 1e-9) continue;
       const seg = path.slice(i, j + 1), bPath = maxBarrier(w, seg), bLine = maxBarrier(w, ln); if (bLine > MTN_RIDGE_MIN && bLine > bPath * (1 + slack) + slack) continue;
       took = j; line = ln; break;
@@ -124,7 +125,7 @@ function shaped(w: World, from: number, to: number, o: PathOpts, kind: "curvy" |
   }
   const p = pathfind(w, from, to, o); if (!p) return p;
   // forward, backward, forward: the chord breakpoints of one pass are where the next one can join them into longer runs
-  const kp = keep ? (a: number, b: number) => keep(a, b) || keep(b, a) : undefined, fwd = (q: number[]) => straighten(w, q, kind, !!o.rail, o.ease ?? 0, kp, a48 ? ALIGN48 : ALIGN47), rev = (q: number[]) => fwd(q.slice().reverse()).reverse();
+  const kp = keep ? (a: number, b: number) => keep(a, b) || keep(b, a) : undefined, fwd = (q: number[]) => straighten(w, q, kind, !!o.rail, o.ease ?? 0, kp, a48 ? ALIGN48 : ALIGN47, o.sea), rev = (q: number[]) => fwd(q.slice().reverse()).reverse();
   return fwd(rev(fwd(p)));
 }
 
@@ -139,6 +140,7 @@ export const CURVY_TRIES = 4, CURVY_MORE = 1.1, CURVY_LONGER = 1.25;
 
 /** The planner's path finder: `pathfind`, shaped by the kind of line. `plain` = exactly the old behaviour. A shaped path that visits a cell twice (a loop or a doubling-back) is never used: the plain path is. */
 export function pathfindAligned(w: World, from: number, to: number, o: PathOpts, kind: AlignKind, keep?: (a: number, b: number) => boolean, a48 = false): number[] | null {
+  if (o.sea && !(kind === "maglev" && a48)) o = { ...o, sea: undefined };   // Stage 48 round 3: the sea is for the リニア of a Stage 48 game only, whoever asks (deepsea48.ts)
   if (kind === "plain") return pathfind(w, from, to, o);
   const okPath = (p: number[] | null): p is number[] => !!p && new Set(p).size === p.length && p[0] === from && p[p.length - 1] === to;
   if (kind !== "curvy") { const p = shaped(w, from, to, o, kind, keep, 0, a48); return okPath(p) ? p : pathfind(w, from, to, o); }

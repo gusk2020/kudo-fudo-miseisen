@@ -166,7 +166,7 @@ export function buildWorld(t0: TerrainResult, seed: number, withTowns: string[] 
   return { t, nx, ny, cell, N, cities, ...(g ? { g34: true as const, g34new: g.add, g34grown: g.grown } : {}), ...(islets && t.islets ? { islets: t.islets } : {}), ...(moves20 ? { moves20, moveSpec: moves } : {}), cityById, cityByCell, lm, lmCount, river, cellPos, cellOf, ...(withTowns && t.towns && cities.some((c) => c.kind === "town") ? { hasTowns: true as const, townIds: cities.filter((c) => c.kind === "town").map((c) => c.id) } : {}), elevM: (k) => t.elev[k], elev0M: (k) => (t.elev0 ? t.elev0[k] : t.elev[k]), prefOf: (k) => (t.pref[k] ? t.prefOrder[t.pref[k] - 1] : null) };
 }
 
-export interface PathOpts { bias?: (k: number) => number; allow?: (k: number) => boolean; roadCells?: { has(k: number): boolean }; margin?: number; rail?: boolean; ease?: number }   // ease 0..1: how much better tunnelling and bridging make mountains and rivers to cross (tech.ts); 0 = the older cost
+export interface PathOpts { bias?: (k: number) => number; allow?: (k: number) => boolean; roadCells?: { has(k: number): boolean }; margin?: number; rail?: boolean; ease?: number; /** Stage 48 round 3: open sea (land 0, never a lake) may be crossed at this cost per km (the deep-sea リニア tunnel, deepsea48.ts); land of another island may then be the goal. Absent = land only, as before. */ sea?: number }   // ease 0..1: how much better tunnelling and bridging make mountains and rivers to cross (tech.ts); 0 = the older cost
 const D8: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142]];
 
 /**
@@ -183,7 +183,7 @@ export const mountainBarrier = (ridge: number, elevM: number) => (ridge <= MTN_R
 export function mountainCost(w: World, cells: number[]): number { if (!cells.length || !w.barrier) return 1; let s = 0; for (const k of cells) s += mountainBarrier(w.t.barrier[k], w.t.elev[k]); return 1 + 0.25 * (s / cells.length); }
 /** Least-cost path on the 5 km grid. Land only, never through lakes, never between islands. */
 export function pathfind(w: World, from: number, to: number, o: PathOpts = {}): number[] | null {
-  const { nx, ny, cell, t } = w; if (from < 0 || to < 0 || t.land[from] !== 1 || t.land[to] !== 1 || t.island[from] !== t.island[to]) return null;
+  const { nx, ny, cell, t } = w; if (from < 0 || to < 0 || t.land[from] !== 1 || t.land[to] !== 1 || (!o.sea && t.island[from] !== t.island[to])) return null;
   const isl = t.island[from], m = o.margin ?? 14;
   const fi = from % nx, fj = (from / nx) | 0, ti = to % nx, tj = (to / nx) | 0;
   const i0 = Math.max(0, Math.min(fi, ti) - m), i1 = Math.min(nx - 1, Math.max(fi, ti) + m), j0 = Math.max(0, Math.min(fj, tj) - m), j1 = Math.min(ny - 1, Math.max(fj, tj) + m);
@@ -197,8 +197,8 @@ export function pathfind(w: World, from: number, to: number, o: PathOpts = {}): 
     const ci = c % nx, cj = (c / nx) | 0;
     for (const [di, dj, sd] of D8) {
       const a = ci + di, b = cj + dj; if (a < i0 || a > i1 || b < j0 || b > j1) continue;
-      const n = b * nx + a; if (t.land[n] !== 1 || t.island[n] !== isl) continue; if (o.allow && !o.allow(n) && n !== to) continue;
-      const dkm = sd * cell, slope = Math.abs(t.elev[n] - t.elev[c]) / (dkm * 1000) * 100;
+      const n = b * nx + a; if (o.sea) { if (t.land[n] === 0) { const nd0 = dist[lc] + sd * cell * o.sea, ln0 = loc(n); if (nd0 < dist[ln0]) { dist[ln0] = nd0; prev[ln0] = c; heap.push(nd0 + hx(n), n); } continue; } if (t.land[n] !== 1) continue; } else if (t.land[n] !== 1 || t.island[n] !== isl) continue; if (o.allow && !o.allow(n) && n !== to) continue;
+      const dkm = sd * cell, slope = o.sea && t.land[c] !== 1 ? 0 : Math.abs(t.elev[n] - t.elev[c]) / (dkm * 1000) * 100;
       const ez = 1 - (o.ease ?? 0);   // what a tunnel or a bridge takes off the cost of rough ground
       let f = o.rail
         ? 1 + ez * (0.18 * slope + 0.06 * slope * slope + (w.river[n] ? 0.3 : 0) + (t.elev[n] > 1200 ? 0.6 : 0))     // a railway climbs far less than a road

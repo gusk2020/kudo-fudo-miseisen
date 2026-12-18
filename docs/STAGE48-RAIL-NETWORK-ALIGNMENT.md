@@ -65,3 +65,43 @@ Same Draft PR / branch. Results of this round, honest and partial.
 - Section 4 checks (centre line vs original-cell facilities/length mismatch, 120 km boundary measured on cell chain vs centre line, splitEdge adding off-line cells, post-sanitize `sel48` consistency) were not examined this round.
 - Playwright E2E, Pixel 7a and phone check were not run locally; rely on CI of this PR. No new seeds beyond 4, no run beyond 2050.
 - Other policies: verified by the new unit test (memory inert) and by code reading; no multi-policy count comparison was run.
+
+---
+# Round 3 (`kfm-stage48-rail-network-alignment-20261218-03`, central-intake Issue #17)
+Same Draft PR / branch. Model: not selectable from inside the run, the assigned model was kept (the exact model name is not available to the run: unknown).
+
+## Done: deep-sea / deep-underground リニア (src/sim/deepsea48.ts)
+- **Path finder.** `PathOpts.sea` (world.ts `pathfind`): open sea (land 0; never a lake, land 2) may be crossed at `DEEP48.seaCost` = 3.0 x the km (dearer than ordinary ground, so the sea is used only where it saves a great deal), and the goal may be on another island. Without `sea` the function is exactly the old one. `straighten` (align47.ts) takes the same option so the straight chord of a リニア may run under the sea. `pathfindAligned` drops `sea` unless `kind === "maglev"` and `a48`: 新幹線, ordinary railway, roads, expressways and Stage 47 games can never get a sea path (test).
+- **Planner (planning.ts).** In an a48 game with a technology state, a high-speed candidate may join two cities of different islands (>= 120 km rule, big-city rule and the year's リニア rule `maglevOpens(sim, y, Infinity)` unchanged; two islands only ever by a high-speed candidate, within 3 x DEEP48.maxRunKm). The リニア shape is searched with the sea; the result stands only if (a) it is a リニア by `chooseHighgrade` rule 2 (never a 新幹線 under the sea) and (b) every sea run is within the year's underwater reach `deepReachKm48` (water-tunnel rule `waterTechAt(wk)` when the game has it, else `techAt().tunnelKm`; never above 120 km). Otherwise the line is planned over land exactly as in Round 2.
+- **Laying (network.ts `layPath`, `deep48`).** Each run of sea is ONE sparse tunnel edge between the two shore cells (facility `tunnel`, name `deep:<city><n>号海底リニアトンネル`), the same sparse two-cell shape the strait links use; no sea cell becomes land and no edge but ferry / `link:` / `deep:` ever has a sea cell. `isWaterTunnel` includes `deep:` so the underwater cost/time rule applies; `facCost` adds `1 + lengthKm/60` (depth/length factor) on top of the water-tunnel cost. Technology (`techCheck`), affordability and the tunnel-project cap use the compressed path.
+- **Opening (engine.ts).** A line with a deep tunnel opens as a リニア while the year and technology allow it (it was planned only as one); never as a 新幹線 under the sea.
+- **Save.** Deep edges are ordinary tunnel edges with two cells; save/load keeps them (test).
+
+## Done: centre-line km and the 120 km boundary
+Round 2 measured "new track km" on the 5 km cell chain, but the opening sums the CENTRE LINE (`sel48`), up to ~15 % shorter: a line predicted as リニア could open as 新幹線. `newTrackKm48` (deepsea48.ts) now measures a high-speed path of an a48 game on its centre line (runs between shared steps, cut at sea steps as `layPath` cuts them): within 3 % of the laid edges' `lengthKm` (test) and never longer than the chain (test).
+
+## Tests
+`tests/unit/deepsea48.test.ts` (10): sea paths exist for 大阪〜高松, 広島〜松山, 福岡〜広島, 青森〜函館 and the plain finder still refuses them; sea only for a48 リニア; reach grows with the year and is 0 without technology; `layPath` lays one tunnel edge per sea run, no other edge touches the sea, integrity, save/load, predicted km within 3 %; and the REAL planner (seed 7, 1800 start, 鉄道重視, to 2070): deep tunnels are laid and opened, only as リニア, at least one joins two islands, no other edge has a sea cell, the same game without a48 has none. Full unit suite: 861 passed, 14 skipped (Round 2: 851 passed). Type check OK. Non-a48 games are byte-identical to the base commit (seed 7 to 2050: same route/km figures, 69.3 s vs 69.6 s).
+(An earlier full run of this round failed 10 tests because of a slip of mine -- a comment swallowed the pair-distance filter -- found and fixed before this record; it is not in the final code.)
+
+## Natural play (not fixtures): seeds 7/11/17/23, 1800 start, 鉄道重視, to 2070 (`round3/deep-natural-play.txt`)
+Deep tunnels laid and opened: 7 / 8 / 8 / 4 (seeds 7/11/17/23), all リニア, 10-57 km each (北九州, 岡山-四国, 松山, 函館, 佐渡, 熊本-島原...). Candidates, not a claim of history. Open questions (not verified): some seeds lay several tunnels to the same place (松山 x2-3, 佐渡 x2): the planner does not look for an existing one to share; a sea cell is "land 0" of the 5 km grid (a bay shortcut on one island is also allowed).
+
+## 新幹線/リニア km vs Stage 47 (same machine, same code base for both, probe `makeGame`, high-speed km, `round3/d-*.json` vs `round3/s47-*.json`)
+| seed | 2000 S47 -> S48 | 2050 S47 -> S48 |
+|---|---|---|
+| 7 | 2786 -> 1092 (0.39) | 4742 -> 3223 (0.68) |
+| 11 | 2464 -> 1884 (0.76) | 3752 -> 4212 (1.12) |
+| 17 | 1993 -> 1327 (0.67) | 4553 -> 3540 (0.78) |
+| 23 | 2351 -> 1689 (0.72) | 3481 -> 3666 (1.05) |
+| total | 0.62 | 0.89 (Round 2: 0.64 / 0.81) |
+2000 is unchanged by this round (リニア needs 2000+/technology 2030, the sea tunnels arrive later); 2050 improved a little, partly by the deep tunnels' own km (they are high-speed km). Cause of the 2000 reduction is still the Round 2 finding (congestion upgrades fall when ordinary lines share the traffic): **not fixed**. Ordinary routes (active) vs Stage 47 at 2000/2050: x1.02/0.88, 0.97/0.99, 0.98/0.90, 1.00/0.93 (the 2000/2050 totals of the probe, measured on the same code; Round 2's x3 target figures for 1830-1950 are untouched).
+
+## Performance (single process, seed 7 to 2050, same machine)
+Stage 47 path 69.6 s, Stage 48 106.8 s (+53 %). (Round 2 reported 52.1 -> 81.9 s on another run; absolute seconds differ between runs, the ratio is the comparable number.) No optimisation this round; the cost of the extra rail planning, not of the sea, is the likely reason (Round 1/2 finding, not profiled: unknown).
+
+## Not done / not verified (honest)
+- Playwright E2E, in-browser look at a sea tunnel (how the tunnel line is drawn: it is the existing tunnel style on a straight two-point edge), phone check: not run here. CI is run by the PR.
+- Section "other policies": only the full unit suite (non-a48 games identical to base); no multi-policy count comparison.
+- Sharing of one sea tunnel between lines, a minimum use test for a sea candidate, and mid-sea station rules: not designed.
+- Years after 2070 and seeds beyond the four: not run.

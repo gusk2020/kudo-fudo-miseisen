@@ -5,6 +5,7 @@ import type { Vec } from "../core/types";
 import { modeOf, type EdgeState, type Mode, type RouteEdgeRef, type SimEdge, type SimNode, type SimState, type Standard, type Surface } from "./types";
 import { cellDistKm, type World } from "./world";
 import { centreline48, splitSel48 } from "./align48";
+import { isGap48 } from "./deepsea48";
 
 export const pad = (n: number, w = 6) => String(n).padStart(w, "0");
 export function newId(sim: SimState, kind: "node" | "edge" | "route" | "project"): string {
@@ -169,7 +170,7 @@ export function facilitySplit(w: World, mode: Mode, part: number[], fine = false
   if (pre.length >= 2) out.push({ cells: pre }); out.push({ cells: mid, fac }); if (post.length >= 2) out.push({ cells: post });
   return out;
 }
-export interface LayOpts { open: boolean; surface: Surface; quality: number; built: number; month: number; standard?: Standard; mode?: Mode; op?: string; facilities?: boolean; /** Stage 48: keep the centre line of each new edge (align48.ts): a new 新幹線/リニア of a Stage 48 game */ centre48?: boolean }
+export interface LayOpts { open: boolean; surface: Surface; quality: number; built: number; month: number; standard?: Standard; mode?: Mode; op?: string; facilities?: boolean; /** Stage 48: keep the centre line of each new edge (align48.ts): a new 新幹線/リニア of a Stage 48 game */ centre48?: boolean; /** Stage 48 round 3: a step between two cells that are not neighbours is a deep-sea リニア tunnel (deepsea48.ts) */ deep48?: boolean }
 /**
  * Lay a grid path onto the network. Steps that already run along an existing edge are shared (designation overlap);
  * everything else becomes new edges. Crossings/touches of existing roads become junctions. Returns the ordered chain.
@@ -186,7 +187,7 @@ export function layPath(sim: SimState, w: World, pathCells: number[], o: LayOpts
   const bp: number[] = [];
   for (let i = 0; i < n; i++) {
     const c = cells[i], inNet = idx.nodeByCell.has(c) || idx.cellEdge.has(c), sp = i > 0 && shared(i - 1), sn = i < n - 1 && shared(i);
-    if (i === 0 || i === n - 1 || idx.nodeByCell.has(c) || w.cityByCell.has(c) || (inNet && !(sp && sn)) || sp !== sn) bp.push(i);
+    if (i === 0 || i === n - 1 || idx.nodeByCell.has(c) || w.cityByCell.has(c) || (inNet && !(sp && sn)) || sp !== sn || (o.deep48 && ((i > 0 && isGap48(w, cells[i - 1], c)) || (i < n - 1 && isGap48(w, c, cells[i + 1]))))) bp.push(i);
   }
   for (const i of bp) {
     const c = cells[i]; if (idx.nodeByCell.has(c) && !idx.cellEdge.has(c)) continue;   // a node that another mode put on this cell does not break an edge that merely passes through it: split it
@@ -207,6 +208,8 @@ export function layPath(sim: SimState, w: World, pathCells: number[], o: LayOpts
     if (parts.length === 2) nodeAtCell(sim, w, idx, seg[hi], "pass");
     // Stage 3: a long tunnel or a long bridge is a facility in its own right, an edge of its own that is built (and costs) separately
     const pieces: { cells: number[]; fac?: "tunnel" | "bridge" }[] = [];
+    const deepStep = !!o.deep48 && seg.length === 2 && isGap48(w, seg[0], seg[1]);   // Stage 48 round 3: the sea run between two shores is ONE tunnel edge
+    if (deepStep) pieces.push({ cells: seg, fac: "tunnel" }); else
     for (const part of parts) for (const pc of o.facilities ? facilitySplit(w, mode, part, !!sim.tech) : [{ cells: part }]) pieces.push(pc);
     for (const pc of pieces) { if (pc.fac) { nodeAtCell(sim, w, idx, pc.cells[0], "junction"); nodeAtCell(sim, w, idx, pc.cells[pc.cells.length - 1], "junction"); } }
     for (const { cells: part, fac } of pieces) {
@@ -214,7 +217,7 @@ export function layPath(sim: SimState, w: World, pathCells: number[], o: LayOpts
       const e: SimEdge = { ...newEdgeDefaults(), id, a: pa, b: pb, cells: part, surface: o.surface, quality: o.quality, built: o.built, open: o.open, state: o.open ? "open" : "closed", standard: o.standard ?? "rural", maxGradePct: maxGradePct(w, part), ...(sim.stage3 ? { curv: curvature(w, part) } : {}), builtMonth: o.open ? o.month : null, region: regionOfCells(w, part), ...(mode === "rail" ? { mode: "rail" as const, op: o.op ?? "jnr" } : {}) };
       if (o.centre48 && sim.a48 && part.length > 2) { const sel = centreline48(w, part); if (sel.length < part.length) e.sel48 = sel; }
       e.lengthKm = edgeLengthKm(w, sim, e); sim.edges[id] = e; created.push(id); chain.push({ edgeId: id, dir: 1 });
-      if (fac) { e.facility = fac; const mid = part[Math.floor(part.length / 2)], near = [...w.cities].sort((p, q) => cellDistKm(w, p.cell, mid) - cellDistKm(w, q.cell, mid))[0], key = `fac:${near.id}:${fac}`, k = (sim.routeCounters[key] = (sim.routeCounters[key] ?? 0) + 1); e.facilityName = `${near.name.replace(/市$/, "")}${k}号${fac === "tunnel" ? "トンネル" : "橋"}`; }
+      if (fac) { e.facility = fac; const mid = part[Math.floor(part.length / 2)], near = [...w.cities].sort((p, q) => cellDistKm(w, p.cell, mid) - cellDistKm(w, q.cell, mid))[0], key = `fac:${near.id}:${fac}`, k = (sim.routeCounters[key] = (sim.routeCounters[key] ?? 0) + 1); e.facilityName = deepStep ? `deep:${near.name.replace(/市$/, "")}${k}号海底リニアトンネル` : `${near.name.replace(/市$/, "")}${k}号${fac === "tunnel" ? "トンネル" : "橋"}`; }
     }
     void a; void b;
   };

@@ -57,6 +57,7 @@ import { reviewTrack45 } from "./jnr45";
 import { BRIDGE_RECORD, SEA_AIR_TUNNEL_CAP_KM, seaAirPriority } from "./fiction41";
 import { CAND_1945, chooseEra, kaigenDue, newKaigen, openKaigen, relocFirstOf, stanceAt, type EraCand } from "./kaigen";
 import { facCost, planYearGen } from "./planning";
+import { isDeep48 } from "./deepsea48";
 import { seedInitialNetworkGen } from "./seed";
 import { ERA, FU_PREFS, GRADE_LABEL, GRADE_MODE, KIND_LABEL, NICK_LABEL, SIM_VERSION, modeOf, monthToYM, setActiveEra, setActiveTimeline, ymLabel, type Grade, type RouteEdgeRef, type Settlement, type SimEdge, type SimProject, type SimRoute, type SimState } from "./types";
 import { cellDistKm, type World } from "./world";
@@ -581,7 +582,7 @@ function completeRailProject(sim: SimState, w: World, p: SimProject, es: SimEdge
   let op = p.op ?? "jnr";
   if (op === "jnr" && sim.operators.jnr?.until !== undefined && es.length) { op = successorOperator(sim, w, es[0], yearOf(sim)); for (const e of es) e.op = op; }   // the national railway no longer exists: the line opens under the successor of its area
   // Stage 9: a new high-speed line opened when the technology allows it is a maglev (リニア): faster, and drawn differently from a 新幹線
-  const y9 = yearOf(sim), km9 = es.reduce((t, e) => t + e.lengthKm, 0), maglev = es.length > 0 && es.every((e) => e.standard === "highgrade") && maglevOpens(sim, y9, km9);
+  const y9 = yearOf(sim), km9 = es.reduce((t, e) => t + e.lengthKm, 0), maglev = es.length > 0 && es.every((e) => e.standard === "highgrade") && (maglevOpens(sim, y9, km9) || (es.some(isDeep48) && maglevOpens({ ...sim, dials: { hsr: 1 } }, y9, Infinity)));   // (Stage 48 round 3: a line with a deep-sea tunnel was planned only as a リニア, with the km of its centre line; it opens as one while the year and technology still allow it, whatever the policy dial did meanwhile -- never as a 新幹線 under the sea)
   if (maglev) for (const e of es) { e.maglev = true; pushHist(sim, e, "超電導リニアとして開業"); }
   if (p.m47 && (p.m47 === "maglev") !== maglev) for (const e of es) pushHist(sim, e, p.m47 === "maglev" ? "計画時はリニア想定だったが、開業時の年・技術・政策・新設距離の条件を満たさず新幹線として開業" : "計画時は新幹線想定だったが、開業時の条件を満たしリニアとして開業");   // Stage 47: the line was shaped for the kind predicted at planning; say so when the opening decides otherwise
   const grade: Grade = op === "jnr" ? "jnr" : "priv", r = designate(sim, p.chain, grade, op === "jnr" ? "JP" : op, label, "新線の開業");

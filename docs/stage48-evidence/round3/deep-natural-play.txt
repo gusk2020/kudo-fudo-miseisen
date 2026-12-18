@@ -1,0 +1,10 @@
+PROBE seed 11 151s deepEdges 8 deep:北九州1号海底リニアトンネル 10km built1.00 open maglevtrue | deep:岡山1号海底リニアトンネル 27km built1.00 open maglevtrue | deep:岡山2号海底リニアトンネル 11km built1.00 open maglevtrue | deep:熊本4号海底リニアトンネル 11km built1.00 open maglevtrue | deep:荒尾1号海底リニアトンネル 22km built1.00 open maglevtrue | deep:函館1号海底リニアトンネル 36km built1.00 open maglevtrue | deep:松山1号海底リニアトンネル 57km built1.00 open maglevtrue | deep:佐渡1号海底リニアトンネル 52km built1.00 open maglevtrue
+PROBE seed 17 149s deepEdges 8 deep:松山2号海底リニアトンネル 57km built1.00 open maglevtrue | deep:松山3号海底リニアトンネル 57km built1.00 open maglevtrue | deep:函館1号海底リニアトンネル 36km built1.00 open maglevtrue | deep:佐渡1号海底リニアトンネル 54km built1.00 open maglevtrue | deep:佐渡2号海底リニアトンネル 49km built1.00 open maglevtrue | deep:三方1号海底リニアトンネル 16km built1.00 open maglevtrue | deep:新潟3号海底リニアトンネル 11km built1.00 open maglevtrue | deep:新潟4号海底リニアトンネル 11km built1.00 open maglevtrue
+PROBE proj open 東京〜佐渡市間(284km)の鉄道が未整備。交通の不便な地域を優先(到達性が全国中央値より43%低い)・港湾(国際戦略港 m47=maglev
+PROBE proj open 東京〜佐渡市間(284km)の鉄道が未整備。交通の不便な地域を優先(到達性が全国中央値より42%低い)・港湾(国際戦略港 m47=maglev
+PROBE proj open 福井市〜大阪市間(161km)の鉄道が未整備。復興方針(太平洋側重視・一極集中)により後回し・交通の不便な地域を優先(到 m47=maglev
+PROBE proj open 新潟市〜仙台市間(187km)の鉄道が未整備。復興方針(太平洋側重視・一極集中)により後回し・交通の不便な地域を優先(到 m47=maglev
+PROBE seed 23 150s deepEdges 4 deep:北九州1号海底リニアトンネル 10km built1.00 open maglevtrue | deep:岡山3号海底リニアトンネル 27km built1.00 open maglevtrue | deep:岡山4号海底リニアトンネル 11km built1.00 open maglevtrue | deep:松山1号海底リニアトンネル 57km built1.00 open maglevtrue
+PROBE seed 7 152s deepEdges 7 deep:北九州1号海底リニアトンネル 10km built1.00 open maglevtrue | deep:松山1号海底リニアトンネル 57km built1.00 open maglevtrue | deep:岡山5号海底リニアトンネル 27km built1.00 open maglevtrue | deep:岡山6号海底リニアトンネル 11km built1.00 open maglevtrue | deep:函館2号海底リニアトンネル 36km built1.00 open maglevtrue | deep:北九州4号海底リニアトンネル 11km built1.00 open maglevtrue | deep:松山3号海底リニアトンネル 57km built1.00 open maglevtrue
+PROBE proj open 大分市〜岡山市間(262km)の鉄道が所要6.8時間。復興方針(太平洋側重視・一極集中)により優先・交通の不便な地域を優 m47=maglev
+PROBE proj open 宮崎市〜高知市間(264km)の鉄道が所要9.5時間。復興方針(太平洋側重視・一極集中)により優先・交通の不便な地域を優 m47=maglev
