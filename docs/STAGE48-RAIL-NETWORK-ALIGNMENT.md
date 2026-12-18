@@ -95,7 +95,7 @@ Deep tunnels laid and opened: 7 / 8 / 8 / 4 (seeds 7/11/17/23), all リニア, 1
 | 17 | 1993 -> 1327 (0.67) | 4553 -> 3540 (0.78) |
 | 23 | 2351 -> 1689 (0.72) | 3481 -> 3666 (1.05) |
 | total | 0.62 | 0.89 (Round 2: 0.64 / 0.81) |
-2000 is unchanged by this round (リニア needs 2000+/technology 2030, the sea tunnels arrive later); 2050 improved a little, partly by the deep tunnels' own km (they are high-speed km). Cause of the 2000 reduction is still the Round 2 finding (congestion upgrades fall when ordinary lines share the traffic): **not fixed**. Ordinary routes (active) vs Stage 47 at 2000/2050: x1.02/0.88, 0.97/0.99, 0.98/0.90, 1.00/0.93 (the 2000/2050 totals of the probe, measured on the same code; Round 2's x3 target figures for 1830-1950 are untouched).
+2000 is unchanged by this round (リニア needs 2000+/technology 2030, the sea tunnels arrive later); 2050 improved a little, partly by the deep tunnels' own km (they are high-speed km). Cause of the 2000 reduction is still the Round 2 finding (congestion upgrades fall when ordinary lines share the traffic): **not fixed**. Ordinary routes (active) Stage 48 / Stage 47, per seed 7/11/17/23: 2000 x4.65/2.63/3.42/3.53, 2050 x3.51/2.94/2.65/4.33 (same code base for both; Round 2 gave 4.65/2.63/3.42/3.53 and 3.70/2.97/2.68/4.39: the 3x result is kept).
 
 ## Performance (single process, seed 7 to 2050, same machine)
 Stage 47 path 69.6 s, Stage 48 106.8 s (+53 %). (Round 2 reported 52.1 -> 81.9 s on another run; absolute seconds differ between runs, the ratio is the comparable number.) No optimisation this round; the cost of the extra rail planning, not of the sea, is the likely reason (Round 1/2 finding, not profiled: unknown).
