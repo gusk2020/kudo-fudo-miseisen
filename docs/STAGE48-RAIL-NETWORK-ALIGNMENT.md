@@ -40,3 +40,28 @@ In-game screenshots (`s47-*` vs `s48-*`, phone 412x915 Chromium emulation, wide 
 
 ## Tools
 `tests/unit/rail48.probe.test.ts` (S48_PROBE=1 …), `tools/stage48-visual.mjs`.
+
+---
+# Round 2 (`kfm-stage48-rail-network-alignment-20261218-02`, central-intake Issue #15)
+Same Draft PR / branch. Results of this round, honest and partial.
+
+## Done
+1. **Policy separation (defect fixed).** `shortCooling48` (check) and the `railShort48` write (planning.ts) used only `sim.a48`, so in an a48 game under any other policy a corridor found already-joined was put on a 12-year memory and no longer planned: new ordinary lines were suppressed outside 鉄道重視. Both now need `railFirst48(sim)` (a48 + rail-first stance in force). A stored memory is inert when the stance is not 鉄道重視. Regression test in `tests/unit/rail48.test.ts`. The memory never recorded anything in non-a48 games (unchanged).
+2. **Late-years taper of the widened rail quotas** (`RAIL_LATE48`, from 1950; only rail-first a48). Metric = `routesActive` (route opened and `active`, ordinary railway, no highgrade edge; not a guarantee that every section is in service), same seed/start/settings, Stage 47 baseline `count-baseline-s47.json`, seeds 7/11/17/23 (`docs/stage48-evidence/round2/`):
+
+| year | before (Round 1) mean x | after mean x | per seed (after) |
+|---|---|---|---|
+| 1830 | 1.80 | 1.80 | - |
+| 1870 | 2.83 | 2.83 | - |
+| 1900 | 3.34 | 3.34 | - |
+| 1950 | 3.27 | 3.27 | 3.75 / 3.03 / 2.84 / 3.45 |
+| 2000 | 3.83 | 3.56 | 4.65 / 2.63 / 3.42 / 3.53 |
+| 2050 | 4.14 | 3.43 | 3.70 / 2.97 / 2.68 / 4.39 |
+(1830-1900 unchanged by construction.) 1870-2050 mean ~3.3. Seeds 7 (2000) and 23 (2050) are still above 3.5; not forced. A milder taper (middle candidate) gave 3.57 / 3.64; further tightening shows diminishing returns (the count at 2000+ is mostly the network built before 1950). 新幹線/リニア km relative to Stage 47 at 2000/2050: 0.64 / 0.81 (4-seed mean) -- the reduction seen in Round 1 is **not fixed** (fewer congestion upgrades with a denser ordinary network); no change was made to highgrade planning.
+3. Performance, same machine, seed 7 to 2050, single process: Stage 47 52.1 s, Stage 48 Round 2 81.9 s (+57 %; Round 1 reported +65 % on another run). No further optimisation was made.
+
+## Not done (honest)
+- **Seabed / deep-underground リニア, tunnel facility types, depth/length/cost rules: not implemented.** It needs sea cells in the path finder for one line kind, a new facility class, technology/cost/construction-time rules, connection and save format, drawing and tap handling; the change would touch crossing.ts, network.ts, engine.ts, renderer and save2.ts and could not be verified safely (no in-game screenshots / real-device check here). Design notes: keep it as a separate `sea tunnel` facility on `sel48` runs only for maglev at a48 + technology tunnelKm, cost = existing tunnel cost x depth factor, never convert sea cells to land, never planned as 新幹線; the 120 km opening rule (`maglevOpens`) must be evaluated on the real centre-line km.
+- Section 4 checks (centre line vs original-cell facilities/length mismatch, 120 km boundary measured on cell chain vs centre line, splitEdge adding off-line cells, post-sanitize `sel48` consistency) were not examined this round.
+- Playwright E2E, Pixel 7a and phone check were not run locally; rely on CI of this PR. No new seeds beyond 4, no run beyond 2050.
+- Other policies: verified by the new unit test (memory inert) and by code reading; no multi-policy count comparison was run.

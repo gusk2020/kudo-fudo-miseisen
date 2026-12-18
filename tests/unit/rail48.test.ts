@@ -25,6 +25,11 @@ describe("Stage 48 rail-first planner", () => {
     const k = Object.keys(g.sim.railShort48!)[0]; expect(shortCooling48(g.sim, g.w, { a: 0 } as never, 1900)).toBe(false); expect(typeof g.sim.railShort48![k]).toBe("number");
     expect(RAIL_FIRST48.extraNew).toBeGreaterThan(0); expect(HG_LIVE48).toBeLessThanOrEqual(3);
   }, 600000);
+  it("Round 2: an a48 game whose era is not 鉄道重視 never records or uses the short-corridor memory (planning is the Stage 47 one)", () => {
+    const o = makeGame(7, true); o.sim.kaigen!.eras[o.sim.kaigen!.eras.length - 1].stance = "heisei"; expect(railFirst48(o.sim)).toBe(false);
+    advance(o.sim, o.w, 12 * (1870 - yearOf(o.sim))); expect(o.sim.railShort48).toBeUndefined();
+    o.sim.railShort48 = { x: 1869 }; expect(shortCooling48(o.sim, o.w, { a: 0 } as never, 1870)).toBe(false);   // a stored memory is inert without the stance
+  }, 600000);
   it("the same seed without a48 is exactly the Stage 47 planner (deterministic: two runs, same numbers)", () => {
     const x = makeGame(7, false); advance(x.sim, x.w, 12 * (1860 - yearOf(x.sim))); const y = makeGame(7, false); advance(y.sim, y.w, 12 * (1860 - yearOf(y.sim)));
     expect(railStats(x.sim)).toEqual(railStats(y.sim)); expect(x.sim.railShort48).toBeUndefined();

@@ -191,7 +191,9 @@ export const RAIL_FIRST45 = { extraNew: 2, extraLive: 4, extraUp: 1, extraLocal:
 export const RAIL_FIRST48 = { extraNew: 4, extraLive: 10, extraUp: 1, extraLocal: 12, extraLocalYear: 5, extraPathfinds: 20, minPairKm: 12, maxPairKm: 320, svcMax: 0.95, cityMinPop: 5000, cityMaxKm: 120, villageMinPop: 600, villageMaxKm: 70, rankedNew: 60, rankedLocal: 40, scoreMin: 0.1 };
 /** Stage 48: how long a corridor already joined by track is left alone (years). */
 export const RAIL_SHORT_YEARS = 12;
-export const shortCooling48 = (sim: SimState, w: World, c: { a?: number; b?: number; toCell?: number; fromCell?: number }, y: number): boolean => { const t = sim.railShort48?.[railFailKey(w, c)]; return !!sim.a48 && t !== undefined && y - t < RAIL_SHORT_YEARS; };
+export const shortCooling48 = (sim: SimState, w: World, c: { a?: number; b?: number; toCell?: number; fromCell?: number }, y: number): boolean => { const t = sim.railShort48?.[railFailKey(w, c)]; return railFirst48(sim) && t !== undefined && y - t < RAIL_SHORT_YEARS; };   // Round 2: only while the rail-first (鉄道重視) stance is in force; other policies plan exactly as Stage 47
+/** Round 2: from `from` on the widened quotas taper (the Stage 47 count itself falls after 1950, so the full widening gave x3.8-4.1 at 2000/2050; the target is about x3). Candidates, measured by the probe. */
+export const RAIL_LATE48 = { from: 1950, extraNew: 1, extraLive: 3, extraLocal: 3, extraLocalYear: 2, extraPathfinds: 6, rankedNew: 30, rankedLocal: 15 };
 export const HG_LIVE48 = 3;
 export const railFirst48 = (sim: SimState): boolean => !!sim.a48 && railFirst45(sim);
 export const railFirst45 = (sim: SimState): boolean => !!sim.s45 && sim.kaigen?.eras[sim.kaigen.eras.length - 1]?.stance === "shoka";
@@ -214,7 +216,7 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
   if (sim.rules1800 && !mayScheduleServiceFor(sim, "rail", y)) return;   // Stage 36: no public railway before 1830 (1810-29 is experiments only)
   trunkRailFerry(sim, w, y);   // Stage 42: a train ferry across the strait once both shores' lines reach it
   const dl = sim.dials, legs = trunkRailLegs(sim, w, y), leg = legs[0]; if (dl.railBuild < 0.05 && !leg) return;
-  const rf = railFirst45(sim), r48 = railFirst48(sim), RF = rf ? (r48 ? { ...RAIL_FIRST45, ...RAIL_FIRST48 } : { ...RAIL_FIRST45, cityMinPop: 8000, cityMaxKm: 90, villageMinPop: 1200, villageMaxKm: 45, rankedNew: 25 + 15, rankedLocal: 8 + 12, scoreMin: 0.25 }) : null;   // Stage 45: a rail-first era (new 1800 games) builds the railway at the scale of a policy, not of a sideline   // (Stage 42: the trunk duty is not switched off by the policy)
+  const rf = railFirst45(sim), r48 = railFirst48(sim), RF = rf ? (r48 ? { ...RAIL_FIRST45, ...RAIL_FIRST48, ...(y >= RAIL_LATE48.from ? RAIL_LATE48 : {}) } : { ...RAIL_FIRST45, cityMinPop: 8000, cityMaxKm: 90, villageMinPop: 1200, villageMaxKm: 45, rankedNew: 25 + 15, rankedLocal: 8 + 12, scoreMin: 0.25 }) : null;   // Stage 45: a rail-first era (new 1800 games) builds the railway at the scale of a policy, not of a sideline   // (Stage 42: the trunk duty is not switched off by the policy)
   const live = Object.values(sim.projects).filter((p) => modeOf(p) === "rail" && (p.status === "concept" || p.status === "planned" || p.status === "building" || p.status === "suspended"));
   const liveNew = live.filter((p) => p.kind === "new" && !p.reason.startsWith(LOCAL_TAG)).length, liveUp = live.filter((p) => p.kind !== "new").length, maxNew = 1 + Math.round(dl.railBuild * 2) + (RF?.extraLive ?? 0), maxUp = 2 + Math.round(dl.railBuild * 2) + (RF?.extraUp ?? 0);
   if (!leg && liveNew >= maxNew && liveUp >= maxUp && live.filter((p) => p.reason.startsWith(LOCAL_TAG)).length >= 1 + Math.round(dl.railBuild * 3) + (RF?.extraLocal ?? 0)) return;
@@ -298,7 +300,7 @@ export function* planRailGen(sim: SimState, w: World, an: Analysis, y: number): 
         if (dead.length) { const cost = dead.reduce((s2, e) => s2 + e.lengthKm * (e.state === "lost" ? 2.4 : 1.2) * mtnCost(w, sim, "rail", e.cells, y), 0), p = createProject(sim, "restore", "JP", dead[0].a, dead[dead.length - 1].b, dead.map((e) => e.id), dead.map((e) => ({ edgeId: e.id, dir: 1 as const })), cost, `${c.reason}(休止・廃止区間${dead.length}か所を復活)`, c.score); p.mode = "rail"; p.op = dead[0].op ?? "jnr";
           ev(sim, "project", `復活計画: ${projLabel(sim, p)}`, p.reason, { project: p.id }); made++; nNew++; yield; continue; }
       }
-      if (newKm < (c.local ? 6 : 15)) { if (sim.a48) (sim.railShort48 ??= {})[railFailKey(w, c)] = y; continue; }
+      if (newKm < (c.local ? 6 : 15)) { if (r48) (sim.railShort48 ??= {})[railFailKey(w, c)] = y; continue; }
       const tcR = techCheck(sim, w, "rail", path, y); if (!tcR.ok) { if (sim.rules1800) (sim.railFail ??= {})[railFailKey(w, c)] = [y, sim.tech ? techAt(sim.tech.k, y).tunnelKm : 0]; continue; }   // not buildable with this year's tunnelling (yet)
       if (!affordable(sim, w, "rail", path, newKm, RAIL_UNIT[std], c.reason.startsWith(TRUNK_TAG) ? Math.max(railPurse(sim), TRUNK_PURSE_SHARE * sim.macro.budgetBu * 12) : railPurse(sim), y)) continue;   // (Stage 42: the trunk leg is judged against a national share of the budget, so a road-first policy cannot starve it; it is still paid for)
       const jnrEra = sim.dials.privatize < 0.5, privateOk = !!b && Math.min(sim.cities[a.id].pop, sim.cities[b.id].pop) > PRIVATE_MIN_POP && dist(a.pos, b.pos) < PRIVATE_MAX_KM,   /* Stage 7: private companies enter the busier corridors the national railway serves poorly, so the two compete */ localPrivate = !!c.local && !jnrEra;
