@@ -1,0 +1,33 @@
+{
+ "23": {
+  "out": {
+   "2000": {
+    "routesEver": 336,
+    "routesActive": 321,
+    "openKm": 19277,
+    "projNew": 307,
+    "projOpen": 8,
+    "nodes": 1126,
+    "highgradeKm": 1689,
+    "roadKm": 23734,
+    "expresswayKm": 6103,
+    "sel48Edges": 61,
+    "hsrEdges": 102
+   },
+   "2050": {
+    "routesEver": 312,
+    "routesActive": 299,
+    "openKm": 19676,
+    "projNew": 324,
+    "projOpen": 6,
+    "nodes": 1187,
+    "highgradeKm": 3666,
+    "roadKm": 25670,
+    "expresswayKm": 7502,
+    "sel48Edges": 151,
+    "hsrEdges": 287
+   }
+  },
+  "sec": 133.361
+ }
+}

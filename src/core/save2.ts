@@ -14,6 +14,7 @@ import { parseState } from "./save";
 import { prefName, seatsOf } from "./seat";
 import type { ProjectState } from "./types";
 import { ISLAND_IDS } from "./types";
+import { validSel48 } from "../sim/align48";
 
 export const SAVE_VERSION = 2;
 /** Hash of everything that defines the finished map (not view prefs or step). Changes whenever the map is edited. */
@@ -89,6 +90,9 @@ export function sanitizeSim(raw: unknown): { sim: SimState | null; problems: str
   if (raw.s44 !== undefined && raw.s44 !== true) delete raw.s44;   // Stage 44
   for (const k of ["s45", "jnr45"] as const) if (raw[k] !== undefined && raw[k] !== true) delete raw[k];   // Stage 45
   if (raw.a47 !== undefined && raw.a47 !== true) delete raw.a47;   // Stage 47
+  if (raw.a48 !== undefined && (raw.a48 !== true || raw.a47 !== true)) delete raw.a48;   // Stage 48
+  for (const e of Object.values<any>(raw.edges ?? {})) if (e && e.sel48 !== undefined && (!raw.a48 || !Array.isArray(e.cells) || !validSel48(e.cells, e.sel48))) delete e.sel48;   // Stage 48: only a Stage 48 game, only a real selection of the edge's own cells
+  if (raw.railShort48 !== undefined) { const r = raw.railShort48; if (!raw.a48 || !r || typeof r !== "object" || Array.isArray(r)) delete raw.railShort48; else for (const k of Object.keys(r)) if (typeof k !== "string" || !Number.isFinite(r[k])) delete r[k]; }   // Stage 48
   if (raw.s46 !== undefined && raw.s46 !== true) delete raw.s46;   // Stage 46
   if (raw.cer46Debt !== undefined && !(typeof raw.cer46Debt === "number" && Number.isFinite(raw.cer46Debt) && raw.cer46Debt >= 0 && raw.cer46Debt <= 400)) delete raw.cer46Debt;   // (an owed bill out of range is dropped, never paid twice)
   if (raw.track45 !== undefined && ![0, 1, 2].includes(raw.track45)) delete raw.track45;

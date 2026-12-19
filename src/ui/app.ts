@@ -349,19 +349,23 @@ export class App {
   }
   /** Issue #67: a tap on the live map. If it lands on a city circle (at least a 44 px wide target) the city's card opens; a tap on empty map closes it. Nothing else happens on a tap, so panning, pinching, the edit tools and the relocation panels are as before. */
   private mapTap(sc: Vec) {
-    const sim = this.sim, w = this.world; if (!this.real || !sim || !w || this.editable() || this.relocOpen() || this.sheet) { this.hideCityCard(); return; }
+    const sim = this.sim, w = this.world; if (!this.real || !sim || !w || this.editable() || this.relocOpen() || this.sheet) { this.tapWhy = `blocked real=${this.real} editable=${!!this.editable()} reloc=${!!this.relocOpen()} sheet=${this.sheet}`; this.hideCityCard(); return; }
     // What a finger can hit: the road layer's city circles AND the base map's yellow dots of the 49 prefectural capitals (those are not circles of the road layer: most small capitals have only the dot -- measured: 12 of 54 taps on the dot-only capitals and on circle-less towns did nothing).
     // The nearest marker within max(its own radius, 22 px) wins; a capital that has both is one candidate (its circle's radius and growth reading).
     const px = (p: Vec) => this.r.worldToScreen(p), seen = new Set<string>(), hit: { id: string; rel: number | null; d: number }[] = [];
     const take = (id: string, p: Vec, rad: number, rel: number | null) => { const q = px(p), d = Math.hypot(q[0] - sc[0], q[1] - sc[1]); if (d <= Math.max(rad, 22) && (!hit.length || d < hit[0].d)) hit[0] = { id, rel, d }; };
     for (const c of this.r.roads.drawnCircles) { seen.add(c.id); take(c.id, [c.x, c.y], c.radPx, c.rel); }
     for (const c of w.cities) if (c.kind === "capital" && !seen.has(c.id) && sim.cities[c.id]) take(c.id, c.pos, 3.2, null);
-    const best = hit[0], card = best ? cityCard(sim, w, best.id, best.rel) : null; if (!card) { this.hideCityCard(); return; }
+    const best = hit[0], card = best ? cityCard(sim, w, best.id, best.rel) : null; if (!card) { this.tapWhy = best ? `no card for ${best.id}` : `no marker within reach: ${this.r.roads.drawnCircles.length} circles, tap ${Math.round(sc[0])},${Math.round(sc[1])}`; this.hideCityCard(); return; }
+    this.tapWhy = `opened ${best!.id} d=${best!.d.toFixed(1)}`;
     const el = document.getElementById("city-card")!; document.getElementById("city-card-title")!.textContent = card.title; const body = document.getElementById("city-card-body")!; body.replaceChildren(...card.lines.map((t) => h("div", {}, t))); const dock = document.getElementById("dock"); el.style.bottom = `${Math.ceil((dock?.getBoundingClientRect().height ?? 60) + 8)}px`; el.hidden = false;   // (just above the dock, whatever height the dock has on this device)
   }
   get glyphs() { return glyphState; }
   /** (tests, diagnosis) why the last touch was not a tap */
   get tapMiss() { return tapDiag.miss; }
+  get tapHandled() { return { seq: tapDiag.seq, lagMs: tapDiag.lagMs }; }
+  /** why the last tap that reached the map did or did not open a card (diagnosis and tests only) */
+  tapWhy = "";
   hideCityCard() { const el = document.getElementById("city-card"); if (el) el.hidden = true; }
   // ---- Issue #18: Lake Biwa / Mt. Fuji by touch -- one finger moves, two fingers scale and twist ----
   private fpose: { which: "biwa" | "fuji"; a0: Vec; b0: Vec; pos0: Vec; rot0: number; k0: number; ky0: number; cur: { pos: Vec; rot: number; scale: number; sy: number } | null } | null = null;
@@ -930,7 +934,7 @@ export class App {
     const seats = seatsOf(this.s), palacePos = palaceWorld(this.s);
     this.building = 0.01; this.status(); this.buildUI();
     // the 1950 network is generated in slices (a single long task froze phones); the UI shows progress and stays responsive
-    const gen = createSimGen(w, mapStateHash(this.s), this.terrain.hash, this.s.seed, this.real ? { stage3: true, firstEra: this.firstEra, ...(START_1800 ? { era86: { ...this.era86 } } : {}), capital: seats.capital, subCapital: seats.sub, palace: { pref: seats.palace, pos: palacePos ?? [0, 0] }, ...(this.s.capitalPos ? { capitalPos: this.s.capitalPos } : {}), ...(this.s.subPos ? { subPos: this.s.subPos } : {}), ...(this.s.subCapital2 ? { subCapital2: this.s.subCapital2, ...(this.s.subPos2 ? { subPos2: this.s.subPos2 } : {}) } : {}), ...(w.moveSpec ? { moves: w.moveSpec } : {}), ...(START_1800 ? { start1800: true } : {}), align47: true } : {}); let sim: SimState | null = null;
+    const gen = createSimGen(w, mapStateHash(this.s), this.terrain.hash, this.s.seed, this.real ? { stage3: true, firstEra: this.firstEra, ...(START_1800 ? { era86: { ...this.era86 } } : {}), capital: seats.capital, subCapital: seats.sub, palace: { pref: seats.palace, pos: palacePos ?? [0, 0] }, ...(this.s.capitalPos ? { capitalPos: this.s.capitalPos } : {}), ...(this.s.subPos ? { subPos: this.s.subPos } : {}), ...(this.s.subCapital2 ? { subCapital2: this.s.subCapital2, ...(this.s.subPos2 ? { subPos2: this.s.subPos2 } : {}) } : {}), ...(w.moveSpec ? { moves: w.moveSpec } : {}), ...(START_1800 ? { start1800: true } : {}), align47: true, align48: true } : {}); let sim: SimState | null = null;
     while (!sim) {
       const t0 = performance.now();
       while (performance.now() - t0 < 10) { const r = gen.next(); if (r.done) { sim = r.value; break; } this.building = Math.max(this.building, r.value); }

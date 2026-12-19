@@ -1,0 +1,20 @@
+{
+ "7": {
+  "out": {
+   "2050": {
+    "routesEver": 86,
+    "routesActive": 76,
+    "openKm": 9607,
+    "projNew": 120,
+    "projOpen": 12,
+    "nodes": 535,
+    "highgradeKm": 4742,
+    "roadKm": 25101,
+    "expresswayKm": 7704,
+    "sel48Edges": 0,
+    "hsrEdges": 327
+   }
+  },
+  "sec": 69.616
+ }
+}
