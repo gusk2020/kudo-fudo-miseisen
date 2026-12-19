@@ -1,0 +1,58 @@
+{
+ "7": {
+  "sec": 98,
+  "deep": 6,
+  "open": 6,
+  "dupPairs": 1,
+  "tunnels": [
+   "deep:北九州1号海底リニアトンネル 10km open",
+   "deep:松山1号海底リニアトンネル 57km open",
+   "deep:岡山5号海底リニアトンネル 27km open",
+   "deep:岡山6号海底リニアトンネル 11km open",
+   "deep:函館2号海底リニアトンネル 36km open",
+   "deep:北九州3号海底リニアトンネル 11km open"
+  ]
+ },
+ "11": {
+  "sec": 107,
+  "deep": 6,
+  "open": 6,
+  "dupPairs": 0,
+  "tunnels": [
+   "deep:岡山1号海底リニアトンネル 27km open",
+   "deep:岡山2号海底リニアトンネル 11km open",
+   "deep:北九州3号海底リニアトンネル 11km open",
+   "deep:函館1号海底リニアトンネル 36km open",
+   "deep:長野2号海底リニアトンネル 18km open",
+   "deep:松山2号海底リニアトンネル 57km open"
+  ]
+ },
+ "17": {
+  "sec": 109,
+  "deep": 4,
+  "open": 4,
+  "dupPairs": 0,
+  "tunnels": [
+   "deep:松山1号海底リニアトンネル 57km open",
+   "deep:函館1号海底リニアトンネル 36km open",
+   "deep:北九州1号海底リニアトンネル 11km open",
+   "deep:北九州2号海底リニアトンネル 11km open"
+  ]
+ },
+ "23": {
+  "sec": 104,
+  "deep": 8,
+  "open": 8,
+  "dupPairs": 0,
+  "tunnels": [
+   "deep:佐賀1号海底リニアトンネル 11km open",
+   "deep:熊本4号海底リニアトンネル 21km open",
+   "deep:熊本5号海底リニアトンネル 11km open",
+   "deep:松山1号海底リニアトンネル 57km open",
+   "deep:和歌山2号海底リニアトンネル 56km open",
+   "deep:阪南2号海底リニアトンネル 11km open",
+   "deep:北九州2号海底リニアトンネル 10km open",
+   "deep:北九州3号海底リニアトンネル 11km open"
+  ]
+ }
+}

@@ -49,15 +49,20 @@ export function standingLinks(sim: SimState): SimEdge[] {
   return Object.values(sim.edges).filter((e) => (e.facility === "bridge" || e.facility === "tunnel") && e.built >= 1 && e.state === "open" && e.cells.length >= 2 && /^(link|bridge):/.test(e.facilityName ?? "") && !isCompanion46(e));
 }
 /** The other structures (built, or under a live project) whose two ends lie by this one's: they cross at the same place. */
-export function companions(sim: SimState, w: World, link: SimEdge): SimEdge[] {
+export interface Ctx46 { live: Set<string>; structs: SimEdge[] }
+/** What `companions` needs from the whole network, taken once per yearly decision instead of once per standing structure (Stage 48, Issue #20: the same answers, a few percent of a game's time). */
+export function ctx46(sim: SimState): Ctx46 {
   const live = new Set<string>(); for (const p of Object.values(sim.projects)) if (ACTIVE.has(p.status)) for (const id of p.edgeIds) live.add(id);
+  return { live, structs: Object.values(sim.edges).filter((e) => (e.facility === "bridge" || e.facility === "tunnel") && e.cells.length >= 2 && (e.built >= 1 ? e.state !== "lost" : live.has(e.id))) };
+}
+export function companions(sim: SimState, w: World, link: SimEdge, ctx: Ctx46 = ctx46(sim)): SimEdge[] {
   const near = (x: number, y: number) => Math.hypot(w.cellPos(x)[0] - w.cellPos(y)[0], w.cellPos(x)[1] - w.cellPos(y)[1]) <= PARALLEL46_NEAR_KM;
   const a = link.cells[0], b = link.cells[link.cells.length - 1];
-  return Object.values(sim.edges).filter((e) => e.id !== link.id && (e.facility === "bridge" || e.facility === "tunnel") && e.cells.length >= 2 && (e.built >= 1 ? e.state !== "lost" : live.has(e.id)) && ((near(e.cells[0], a) && near(e.cells[e.cells.length - 1], b)) || (near(e.cells[0], b) && near(e.cells[e.cells.length - 1], a))));
+  return ctx.structs.filter((e) => e.id !== link.id && ((near(e.cells[0], a) && near(e.cells[e.cells.length - 1], b)) || (near(e.cells[0], b) && near(e.cells[e.cells.length - 1], a))));
 }
 /** Which kinds are still missing beside this structure (by what stands, and what is building, at the same crossing). */
-export function missingKinds(sim: SimState, w: World, link: SimEdge): Kind46p[] {
-  const all = [link, ...companions(sim, w, link)], has = (m: Mode, hi: boolean) => all.some((e) => modeOf(e) === m && (hi ? e.standard === "highgrade" : true));
+export function missingKinds(sim: SimState, w: World, link: SimEdge, ctx?: Ctx46): Kind46p[] {
+  const all = [link, ...companions(sim, w, link, ctx)], has = (m: Mode, hi: boolean) => all.some((e) => modeOf(e) === m && (hi ? e.standard === "highgrade" : true));
   const out: Kind46p[] = [];
   if (modeOf(link) === "road") { if (!has("rail", false)) out.push("rail"); if (!has("road", true)) out.push("expressway"); }
   else { if (!has("rail", true)) out.push("hsr"); if (!has("road", false)) out.push("road"); }
@@ -104,7 +109,7 @@ export function planParallel46(sim: SimState, w: World, y: number): SimProject[]
   if (!sim.s46) return [];
   const live = Object.values(sim.projects).filter((p) => isParallel46(p) && ACTIVE.has(p.status)).length; if (live >= PARALLEL46_ACTIVE) return [];
   const cands: { link: SimEdge; kind: Kind46p; ev: Eval46p }[] = [];
-  for (const link of standingLinks(sim)) for (const kind of missingKinds(sim, w, link)) { const e = evalParallel(sim, w, link, kind, y); if (e.ok) cands.push({ link, kind, ev: e }); }
+  const cx = ctx46(sim); for (const link of standingLinks(sim)) for (const kind of missingKinds(sim, w, link, cx)) { const e = evalParallel(sim, w, link, kind, y); if (e.ok) cands.push({ link, kind, ev: e }); }
   cands.sort((p, q) => q.ev.score! / q.ev.bar! - p.ev.score! / p.ev.bar! || (p.link.id < q.link.id ? -1 : p.link.id > q.link.id ? 1 : p.kind < q.kind ? -1 : 1));
   const out: SimProject[] = [], used = new Set<string>();   // one companion per structure per year (also across a second call in the same year)
   for (const p of Object.values(sim.projects)) if (isParallel46(p) && sim.startYear + Math.floor(p.startMonth / 12) === y) { const id = p.reason.match(/#([^:]+):/)?.[1]; if (id) used.add(id); }

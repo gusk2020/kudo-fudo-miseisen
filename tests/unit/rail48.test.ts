@@ -23,7 +23,7 @@ describe("Stage 48 rail-first planner", () => {
     const raw = JSON.parse(JSON.stringify(g.sim)); delete raw.a48; expect(sanitizeSim(raw).sim!.railShort48).toBeUndefined();   // a game that is not a48 drops the memory
     const noA47 = JSON.parse(JSON.stringify(g.sim)); delete noA47.a47; expect(sanitizeSim(noA47).sim!.a48).toBeUndefined();
     const k = Object.keys(g.sim.railShort48!)[0]; expect(shortCooling48(g.sim, g.w, { a: 0 } as never, 1900)).toBe(false); expect(typeof g.sim.railShort48![k]).toBe("number");
-    expect(RAIL_FIRST48.extraNew).toBeGreaterThan(0); expect(HG_LIVE48).toBeLessThanOrEqual(3);
+    expect(RAIL_FIRST48.extraNew).toBeGreaterThan(0); expect(HG_LIVE48).toBeLessThanOrEqual(5);
   }, 600000);
   it("Round 2: an a48 game whose era is not 鉄道重視 never records or uses the short-corridor memory (planning is the Stage 47 one)", () => {
     const o = makeGame(7, true); o.sim.kaigen!.eras[o.sim.kaigen!.eras.length - 1].stance = "heisei"; expect(railFirst48(o.sim)).toBe(false);

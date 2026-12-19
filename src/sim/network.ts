@@ -59,14 +59,15 @@ function indexEdge(idx: NetIndex, e: Pick<SimEdge, "id" | "cells">): void {
 function buildIndexRaw(sim: SimState, mode: Mode = "road"): NetIndex {
   const nodeByCell = new Map<number, string>(), anyNode = new Map<number, string>(), cellEdge = new Map<number, string>(), step = new Map<number, { edge: string; i: number }>(), roadCells = new Set<number>();
   const used = new Set<string>(), other = new Set<string>();
-  for (const e of Object.values(sim.edges)) { const s = modeOf(e) === mode ? used : other; s.add(e.a); s.add(e.b); }
+  const edges = Object.values(sim.edges), mine: boolean[] = new Array(edges.length);   // (Stage 48, Issue #20: the mode of each edge is looked up once)
+  for (let q = 0; q < edges.length; q++) { const e = edges[q], m = (mine[q] = modeOf(e) === mode), s = m ? used : other; s.add(e.a); s.add(e.b); }
   for (const n of Object.values(sim.nodes)) {
     anyNode.set(n.cell, n.id);
     // roads see every node except stations no road uses (the old behaviour: villages and junctions break a road path); rail sees cities and its own stations
     if (n.kind === "city" || used.has(n.id) || (mode === "road" && !other.has(n.id))) nodeByCell.set(n.cell, n.id);
   }
-  for (const e of Object.values(sim.edges)) {
-    if (modeOf(e) !== mode) continue;
+  for (let q = 0; q < edges.length; q++) {
+    const e = edges[q]; if (!mine[q]) continue;
     for (let i = 0; i < e.cells.length; i++) { roadCells.add(e.cells[i]); if (i > 0 && i < e.cells.length - 1) cellEdge.set(e.cells[i], e.id); if (i + 1 < e.cells.length) { step.set(stepKey(e.cells[i], e.cells[i + 1]), { edge: e.id, i }); step.set(stepKey(e.cells[i + 1], e.cells[i]), { edge: e.id, i }); } }
   }
   return { nodeByCell, anyNode, cellEdge, step, roadCells };

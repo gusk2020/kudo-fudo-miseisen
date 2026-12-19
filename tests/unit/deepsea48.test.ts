@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { advance, yearOf } from "../../src/sim/engine";
 import { pathfindAligned } from "../../src/sim/align47";
 import { centreline48 } from "../../src/sim/align48";
-import { DEEP48, compressSea48, deepFeasible48, deepOk48, deepReachKm48, hasSea48, isDeep48, isGap48, longestSeaKm48, newTrackKm48, seaRuns48 } from "../../src/sim/deepsea48";
+import { DEEP48, compressSea48, deepDupPairs48, snapDeep48, deepFeasible48, deepOk48, deepReachKm48, hasSea48, isDeep48, isGap48, longestSeaKm48, newTrackKm48, seaRuns48 } from "../../src/sim/deepsea48";
 import { buildIndex, checkIntegrity, edgeLengthKm, layPath, stepKey } from "../../src/sim/network";
 import { facCost } from "../../src/sim/planning";
 import { sanitizeSim } from "../../src/core/save2";
@@ -73,4 +73,23 @@ describe("deep-sea リニア in the real planner (natural play, seed 7, 1800 sta
     const back = sanitizeSim(JSON.parse(JSON.stringify(a.sim))).sim!; expect(Object.values(back.edges).filter(isDeep48).length).toBe(deep.length);
     const o = makeGame(7, false); advance(o.sim, o.w, 12 * (2070 - yearOf(o.sim))); expect(Object.values(o.sim.edges).filter(isDeep48).length).toBe(0);
   }, 1800000);
+});
+
+describe("one corridor, one tunnel (Stage 48, Issue #20)", () => {
+  it("a new sea run beside an existing deep tunnel joins it instead of digging a second one; far away it digs its own; with snapKm 0 the old behaviour", () => {
+    const g2 = stage3Sim("heisei", 7, true, 1, 2, true); g2.sim.a47 = true; g2.sim.a48 = true; const s2 = g2.sim, w2 = g2.w, c2 = (n: string) => w2.cities.find((c) => c.name.startsWith(n))!.cell;
+    const p = pathfindAligned(w2, c2("大阪市"), c2("高松市"), { rail: true, margin: 24, sea: DEEP48.seaCost }, "maglev", undefined, true)!, lp = compressSea48(w2, p), gi = lp.findIndex((k, i) => i > 0 && isGap48(w2, lp[i - 1], k)); expect(gi).toBeGreaterThan(0);
+    const opts = { facilities: true, open: false, surface: "paved" as const, quality: 88, built: 0, month: s2.month, standard: "highgrade" as const, mode: "rail" as const, op: "jnr", centre48: true, deep48: true };
+    const l1 = layPath(s2, w2, lp, opts), deep1 = l1.created.map((id) => s2.edges[id]).filter(isDeep48); expect(deep1.length).toBeGreaterThanOrEqual(1);
+    const [sa, sb] = [lp[gi - 1], lp[gi]], land = (k: number) => w2.t.land[k] === 1, nb = (k: number) => [k - 1, k + 1, k - w2.nx, k + w2.nx].find((q) => q !== sa && q !== sb && land(q) && !isGap48(w2, k, q))!;
+    const a2 = nb(sa), b2 = nb(sb), lp2 = [a2, b2];   // the same strait, one cell to the side at both shores
+    expect(snapDeep48(s2, w2, lp2)).toEqual([a2, sa, sb, b2].filter((k, i, arr) => i === 0 || k !== arr[i - 1]));
+    const before = Object.values(s2.edges).filter(isDeep48).length, l2 = layPath(s2, w2, snapDeep48(s2, w2, lp2), opts);
+    expect(Object.values(s2.edges).filter(isDeep48).length).toBe(before); expect(l2.created.map((id) => s2.edges[id]).filter(isDeep48).length).toBe(0); expect(l2.chain.some((r) => isDeep48(s2.edges[r.edgeId]))).toBe(true);   // (the new line runs through the old tunnel)
+    expect(deepDupPairs48(s2, w2)).toEqual([]); expect(checkIntegrity(s2)).toEqual([]);
+    // a sea run elsewhere is not snapped
+    const q = seaOf("青森市", "函館市"), lq = compressSea48(w, q); expect(snapDeep48(s2, w2, lq)).toEqual(lq);
+    // switch off: the path stays as it was
+    const keep = DEEP48.snapKm; DEEP48.snapKm = 0; try { expect(snapDeep48(s2, w2, lp2)).toBe(lp2); } finally { DEEP48.snapKm = keep; }
+  });
 });

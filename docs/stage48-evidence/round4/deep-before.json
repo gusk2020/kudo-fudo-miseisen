@@ -1,0 +1,61 @@
+{
+ "7": {
+  "sec": 136,
+  "deep": 7,
+  "open": 7,
+  "dupPairs": 2,
+  "tunnels": [
+   "deep:北九州1号海底リニアトンネル 10km open",
+   "deep:松山1号海底リニアトンネル 57km open",
+   "deep:岡山5号海底リニアトンネル 27km open",
+   "deep:岡山6号海底リニアトンネル 11km open",
+   "deep:函館2号海底リニアトンネル 36km open",
+   "deep:北九州4号海底リニアトンネル 11km open",
+   "deep:松山3号海底リニアトンネル 57km open"
+  ]
+ },
+ "11": {
+  "sec": 125,
+  "deep": 8,
+  "open": 8,
+  "dupPairs": 0,
+  "tunnels": [
+   "deep:北九州1号海底リニアトンネル 10km open",
+   "deep:岡山1号海底リニアトンネル 27km open",
+   "deep:岡山2号海底リニアトンネル 11km open",
+   "deep:熊本4号海底リニアトンネル 11km open",
+   "deep:荒尾1号海底リニアトンネル 22km open",
+   "deep:函館1号海底リニアトンネル 36km open",
+   "deep:松山1号海底リニアトンネル 57km open",
+   "deep:佐渡1号海底リニアトンネル 52km open"
+  ]
+ },
+ "17": {
+  "sec": 120,
+  "deep": 8,
+  "open": 8,
+  "dupPairs": 3,
+  "tunnels": [
+   "deep:松山2号海底リニアトンネル 57km open",
+   "deep:松山3号海底リニアトンネル 57km open",
+   "deep:函館1号海底リニアトンネル 36km open",
+   "deep:佐渡1号海底リニアトンネル 54km open",
+   "deep:佐渡2号海底リニアトンネル 49km open",
+   "deep:三方1号海底リニアトンネル 16km open",
+   "deep:新潟3号海底リニアトンネル 11km open",
+   "deep:新潟4号海底リニアトンネル 11km open"
+  ]
+ },
+ "23": {
+  "sec": 119,
+  "deep": 4,
+  "open": 4,
+  "dupPairs": 0,
+  "tunnels": [
+   "deep:北九州1号海底リニアトンネル 10km open",
+   "deep:岡山3号海底リニアトンネル 27km open",
+   "deep:岡山4号海底リニアトンネル 11km open",
+   "deep:松山1号海底リニアトンネル 57km open"
+  ]
+ }
+}

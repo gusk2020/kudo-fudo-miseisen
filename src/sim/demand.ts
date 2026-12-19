@@ -225,7 +225,8 @@ export function* analyzeGen(sim: SimState, w: World): Generator<void, Analysis> 
     const trips = virtualTrips(sim, w, ca, cb, e.lengthKm, modeOf(e)), have = e.through + e.local; if (trips > have) { e.local += trips - have; e.traffic = Math.round((e.through + e.local + e.freight * 0.4) * 100) / 100; }
   }
   const popTot = w.cities.reduce((s, c) => s + sim.cities[c.id].pop, 0), acc: number[] = [];
-  for (let i = 0; i < nc; i++) { let s = 0; for (let j = 0; j < nc; j++) if (j !== i) { const t = Math.min(T[i * nc + j], TT[i * nc + j] + RAIL_ACCESS_H); if (isFinite(t)) s += sim.cities[w.cities[j].id].pop * Math.exp(-t / 3); } acc.push(popTot ? s / popTot : 0); }
+  const popsJ = w.cities.map((c) => sim.cities[c.id].pop);   // (Stage 48, Issue #20: each city's people looked up once, not once per pair; the same sum in the same order)
+  for (let i = 0; i < nc; i++) { let s = 0; for (let j = 0; j < nc; j++) if (j !== i) { const t = Math.min(T[i * nc + j], TT[i * nc + j] + RAIL_ACCESS_H); if (isFinite(t)) s += popsJ[j] * Math.exp(-t / 3); } acc.push(popTot ? s / popTot : 0); }
   return { T, TT, acc, cityNodes, reach, potential, ...(hub ? { hub } : {}), airPkm: Math.round(airPkm), seaTkm: Math.round(seaTkm), airShare: airFlow + landFlow > 0 ? airFlow / (airFlow + landFlow) : 0, seaShare: seaFr + landFr > 0 ? seaFr / (seaFr + landFr) : 0 };
 }
 /** Settlements (and city links) that would be cut off *because of* removing `skip` (already-cut-off ones are not counted). */
